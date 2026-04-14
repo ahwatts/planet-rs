@@ -2,7 +2,13 @@ use std::{iter, sync::Arc};
 
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 use wgpu::{
-    Backends, BlendState, Color, ColorTargetState, ColorWrites, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, ExperimentalFeatures, Face, Features, FragmentState, FrontFace, Instance, InstanceDescriptor, Limits, LoadOp, MultisampleState, Operations, PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode, PowerPreference, PrimitiveState, PrimitiveTopology, Queue, RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor, RequestAdapterOptions, ShaderModuleDescriptor, ShaderSource, Surface, SurfaceConfiguration, TextureUsages, TextureViewDescriptor, VertexState, wgt::DeviceDescriptor
+    Backends, BlendState, Color, ColorTargetState, ColorWrites, CommandEncoderDescriptor,
+    CurrentSurfaceTexture, Device, DeviceDescriptor, ExperimentalFeatures, Face, Features,
+    FragmentState, FrontFace, Instance, InstanceDescriptor, Limits, LoadOp, MultisampleState,
+    Operations, PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode, PowerPreference,
+    PrimitiveState, PrimitiveTopology, Queue, RenderPassColorAttachment, RenderPassDescriptor,
+    RenderPipeline, RenderPipelineDescriptor, RequestAdapterOptions, ShaderModuleDescriptor,
+    ShaderSource, Surface, SurfaceConfiguration, TextureUsages, TextureViewDescriptor, VertexState,
 };
 use winit::{
     application::ApplicationHandler,
@@ -87,9 +93,9 @@ impl State {
         let render_pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
             label: Some("Render pipeline"),
             layout: Some(&render_pipeline_layout),
-            vertex: VertexState { 
-                module: &shader, 
-                entry_point: Some("vs_main"), 
+            vertex: VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
                 compilation_options: PipelineCompilationOptions::default(),
                 buffers: &[],
             },
