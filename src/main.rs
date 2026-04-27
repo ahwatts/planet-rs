@@ -4,18 +4,15 @@ use bytemuck::NoUninit;
 use cgmath::{Deg, Matrix4, Point3, SquareMatrix, Vector3, Vector4};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 use wgpu::{
-    Backends, BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindingResource, BindingType, BlendState, Buffer, BufferAddress,
     BufferUsages, Color, ColorTargetState, ColorWrites, CommandEncoderDescriptor,
-    CurrentSurfaceTexture, Device, DeviceDescriptor, ExperimentalFeatures, Face, Features,
-    FragmentState, FrontFace, IndexFormat, Instance, InstanceDescriptor, Limits, LoadOp,
-    MultisampleState, Operations, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    PolygonMode, PowerPreference, PrimitiveState, PrimitiveTopology, Queue,
-    RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline, RenderPipelineDescriptor,
-    RequestAdapterOptions, SamplerBindingType, ShaderModuleDescriptor, ShaderSource, ShaderStages,
-    Surface, SurfaceConfiguration, TextureSampleType, TextureUsages, TextureViewDescriptor,
-    TextureViewDimension, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
-    VertexStepMode,
+    CurrentSurfaceTexture, Face, FragmentState, FrontFace, IndexFormat, LoadOp, MultisampleState,
+    Operations, PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode, PrimitiveState,
+    PrimitiveTopology, RenderPassColorAttachment, RenderPassDescriptor, RenderPipeline,
+    RenderPipelineDescriptor, SamplerBindingType, ShaderModuleDescriptor, ShaderSource,
+    ShaderStages, TextureSampleType, TextureViewDescriptor, TextureViewDimension, VertexAttribute,
+    VertexBufferLayout, VertexFormat, VertexState, VertexStepMode,
     util::{BufferInitDescriptor, DeviceExt},
 };
 use winit::{
@@ -28,7 +25,8 @@ use winit::{
 
 use crate::texture::Texture;
 
-pub mod texture;
+mod gfx;
+mod texture;
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, NoUninit)]
@@ -130,82 +128,31 @@ impl CameraUniform {
 }
 
 pub struct State {
-    surface: Surface<'static>,
-    device: Device,
-    queue: Queue,
-    config: SurfaceConfiguration,
-    is_surface_configured: bool,
-    render_pipeline: RenderPipeline,
-    vertex_buffer: Buffer,
-    index_buffer: Buffer,
-    num_indices: u32,
+    camera_bind_group: BindGroup,
     #[allow(unused)]
-    diffuse_texture: Texture,
-    diffuse_bind_group: BindGroup,
-    #[allow(unused)]
-    camera: Camera,
+    camera_buffer: Buffer,
     #[allow(unused)]
     camera_uniform: CameraUniform,
     #[allow(unused)]
-    camera_buffer: Buffer,
-    camera_bind_group: BindGroup,
-    window: Arc<Window>,
+    camera: Camera,
+    diffuse_bind_group: BindGroup,
+    #[allow(unused)]
+    diffuse_texture: Texture,
+    index_buffer: Buffer,
+    num_indices: u32,
+    render_pipeline: RenderPipeline,
+    system: gfx::System,
+    vertex_buffer: Buffer,
 }
 
 impl State {
     pub async fn new(window: Arc<Window>) -> anyhow::Result<Self> {
-        let size = window.inner_size();
-
-        let instance = Instance::new(InstanceDescriptor {
-            backends: Backends::PRIMARY,
-            flags: Default::default(),
-            memory_budget_thresholds: Default::default(),
-            backend_options: Default::default(),
-            display: None,
-        });
-
-        let surface = instance.create_surface(window.clone())?;
-
-        let adapter = instance
-            .request_adapter(&RequestAdapterOptions {
-                power_preference: PowerPreference::default(),
-                force_fallback_adapter: false,
-                compatible_surface: Some(&surface),
-            })
-            .await?;
-
-        let (device, queue) = adapter
-            .request_device(&DeviceDescriptor {
-                label: None,
-                required_features: Features::empty(),
-                required_limits: Limits::defaults(),
-                experimental_features: ExperimentalFeatures::disabled(),
-                memory_hints: Default::default(),
-                trace: wgpu::Trace::Off,
-            })
-            .await?;
-
-        let surface_caps = surface.get_capabilities(&adapter);
-        let suface_format = surface_caps
-            .formats
-            .iter()
-            .find(|f| f.is_srgb())
-            .copied()
-            .unwrap_or(surface_caps.formats[0]);
-        let config = SurfaceConfiguration {
-            usage: TextureUsages::RENDER_ATTACHMENT,
-            format: suface_format,
-            width: size.width,
-            height: size.height,
-            present_mode: surface_caps.present_modes[0],
-            desired_maximum_frame_latency: 2,
-            alpha_mode: surface_caps.alpha_modes[0],
-            view_formats: Vec::new(),
-        };
+        let system = gfx::System::new(window).await?;
+        let device = system.device();
+        let queue = system.queue();
 
         let diffuse_bytes = include_bytes!("happy-tree.png");
-        let diffuse_texture =
-            Texture::from_bytes(&device, &queue, diffuse_bytes, "Diffuse texture")?;
+        let diffuse_texture = Texture::from_bytes(device, queue, diffuse_bytes, "Diffuse texture")?;
 
         let texture_bind_group_layout =
             device.create_bind_group_layout(&BindGroupLayoutDescriptor {
@@ -248,7 +195,7 @@ impl State {
             eye: (0.0, 1.0, 2.0).into(),
             target: (0.0, 0.0, 0.0).into(),
             up: Vector3::unit_y(),
-            aspect: config.width as f32 / config.height as f32,
+            aspect: system.surface_config().width as f32 / system.surface_config().height as f32,
             fovy: 45.0,
             znear: 0.1,
             zfar: 100.0,
@@ -342,7 +289,7 @@ impl State {
                 entry_point: Some("fs_main"),
                 compilation_options: PipelineCompilationOptions::default(),
                 targets: &[Some(ColorTargetState {
-                    format: config.format,
+                    format: system.surface_config().format,
                     blend: Some(BlendState::REPLACE),
                     write_mask: ColorWrites::ALL,
                 })],
@@ -352,30 +299,22 @@ impl State {
         });
 
         Ok(Self {
-            surface,
-            device,
-            queue,
-            config,
-            is_surface_configured: false,
-            render_pipeline,
-            vertex_buffer,
+            camera_bind_group,
+            camera_buffer,
+            camera_uniform,
+            camera,
+            diffuse_bind_group,
+            diffuse_texture,
             index_buffer,
             num_indices,
-            diffuse_texture,
-            diffuse_bind_group,
-            camera,
-            camera_uniform,
-            camera_buffer,
-            camera_bind_group,
-            window,
+            render_pipeline,
+            system,
+            vertex_buffer,
         })
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.config.width = width;
-        self.config.height = height;
-        self.surface.configure(&self.device, &self.config);
-        self.is_surface_configured = true;
+        self.system.resize(width, height);
     }
 
     pub fn handle_key(&self, event_loop: &ActiveEventLoop, code: KeyCode, is_pressed: bool) {
@@ -388,16 +327,21 @@ impl State {
     pub fn update(&mut self) {}
 
     pub fn render(&mut self) -> anyhow::Result<()> {
-        self.window.request_redraw();
+        self.system.window().request_redraw();
 
-        if !self.is_surface_configured {
+        if !self.system.surface_configured() {
             return Ok(());
         }
 
-        let output = match self.surface.get_current_texture() {
+        let device = self.system.device();
+        let queue = self.system.queue();
+        let surface = self.system.surface();
+        let surface_config = self.system.surface_config();
+
+        let output = match surface.get_current_texture() {
             CurrentSurfaceTexture::Success(surface_texture) => surface_texture,
             CurrentSurfaceTexture::Suboptimal(surface_texture) => {
-                self.surface.configure(&self.device, &self.config);
+                surface.configure(device, surface_config);
                 surface_texture
             }
             CurrentSurfaceTexture::Timeout
@@ -406,7 +350,7 @@ impl State {
                 return Ok(());
             }
             CurrentSurfaceTexture::Outdated => {
-                self.surface.configure(&self.device, &self.config);
+                surface.configure(device, surface_config);
                 return Ok(());
             }
             CurrentSurfaceTexture::Lost => {
@@ -418,11 +362,9 @@ impl State {
             .texture
             .create_view(&TextureViewDescriptor::default());
 
-        let mut encoder = self
-            .device
-            .create_command_encoder(&CommandEncoderDescriptor {
-                label: Some("Render encoder"),
-            });
+        let mut encoder = device.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("Render encoder"),
+        });
 
         {
             let mut render_pass = encoder.begin_render_pass(&RenderPassDescriptor {
@@ -455,7 +397,7 @@ impl State {
             render_pass.draw_indexed(0..self.num_indices, 0, 0..1);
         }
 
-        self.queue.submit(iter::once(encoder.finish()));
+        queue.submit(iter::once(encoder.finish()));
         output.present();
 
         Ok(())
