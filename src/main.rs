@@ -26,6 +26,8 @@ use winit::{
 use crate::texture::Texture;
 
 mod gfx;
+mod models;
+mod terrain;
 mod texture;
 
 #[repr(C)]

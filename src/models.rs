@@ -1,0 +1,156 @@
+use std::collections::HashMap;
+
+use cgmath::{BaseFloat, InnerSpace, Vector3, num_traits::NumCast};
+
+#[derive(Clone)]
+pub struct PositionsAndElements<F: BaseFloat> {
+    pub positions: Vec<Vector3<F>>,
+    pub elements: Vec<usize>,
+}
+
+impl<F: BaseFloat> PositionsAndElements<F> {
+    fn refine(&self) -> Self {
+        let mut rv = PositionsAndElements {
+            positions: self.positions.clone(),
+            elements: Vec::new(),
+        };
+
+        // We're subdividing the triangle with elements e1 - e2 - e3 by creating
+        // new positions with element indices e12, e23, and e13. This looks like:
+        //
+        //        e1
+        //      /    \
+        //     e13 - e12
+        //    /   \  /   \
+        //   e3 - e23 -  e2
+        //
+        // So the new trianges are then:
+        //    e1 - e12 - e13
+        //    e12 - e2 - e23
+        //    e13 - e12 - e23
+        //    e13 - e23 - e3
+
+        // So that we don't wind up creating e12, e23, and e13 more than once,
+        // we store them in edge_map, indexed to the vertex indices that they
+        // split.
+        let mut edge_map = HashMap::new();
+
+        let (triangles, _) = self.elements.as_slice().as_chunks::<3>();
+        for [e1, e2, e3] in triangles {
+            let p1 = &self.positions[*e1];
+            let p2 = &self.positions[*e2];
+            let p3 = &self.positions[*e3];
+
+            let e12: usize = edge_map
+                .entry((*e1, *e2))
+                .or_insert_with(|| {
+                    rv.positions.push((p1 + p2) * F::from(0.5).unwrap());
+                    rv.positions.len() - 1
+                })
+                .clone();
+
+            let e23: usize = edge_map
+                .entry((*e2, *e3))
+                .or_insert_with(|| {
+                    rv.positions.push((p2 + p3) * F::from(0.5).unwrap());
+                    rv.positions.len() - 1
+                })
+                .clone();
+
+            let e13: usize = edge_map
+                .entry((*e1, *e3))
+                .or_insert_with(|| {
+                    rv.positions.push((p1 + p3) * F::from(0.5).unwrap());
+                    rv.positions.len() - 1
+                })
+                .clone();
+
+            rv.elements.push(*e1);
+            rv.elements.push(e12);
+            rv.elements.push(e13);
+
+            rv.elements.push(e12);
+            rv.elements.push(*e2);
+            rv.elements.push(e23);
+
+            rv.elements.push(e13);
+            rv.elements.push(e12);
+            rv.elements.push(e23);
+
+            rv.elements.push(e13);
+            rv.elements.push(e23);
+            rv.elements.push(*e3);
+        }
+
+        rv
+    }
+}
+
+pub fn icosahedron<F: BaseFloat>() -> PositionsAndElements<F> {
+    PositionsAndElements {
+        positions: Vec::from_iter(
+            ICOSAHEDRON_VERTICES
+                .into_iter()
+                .map(|v| v.map(|n| NumCast::from(n).unwrap_or(F::zero()))),
+        ),
+        elements: Vec::from(ICOSAHEDRON_ELEMS),
+    }
+}
+
+pub fn icosphere<F: BaseFloat>(radius: F, refinements: u32) -> PositionsAndElements<F> {
+    let mut rv = icosahedron();
+
+    for _ in 0..refinements {
+        rv = rv.refine();
+    }
+
+    for pos in rv.positions.iter_mut() {
+        *pos = pos.normalize() * radius;
+    }
+
+    rv
+}
+
+const PHI: f64 = std::f64::consts::GOLDEN_RATIO;
+
+#[rustfmt::skip]
+pub const ICOSAHEDRON_VERTICES: &[Vector3<f64>] = &[
+    Vector3::new( 1.0,  PHI, 0.0), // 0
+    Vector3::new(-1.0,  PHI, 0.0), // 1
+    Vector3::new( 1.0, -PHI, 0.0), // 2
+    Vector3::new(-1.0, -PHI, 0.0), // 3
+
+    Vector3::new( PHI, 0.0,  1.0), // 4
+    Vector3::new( PHI, 0.0, -1.0), // 5
+    Vector3::new(-PHI, 0.0,  1.0), // 6
+    Vector3::new(-PHI, 0.0, -1.0), // 7
+
+    Vector3::new( 0.0,  1.0,  PHI), // 8
+    Vector3::new( 0.0, -1.0,  PHI), // 9
+    Vector3::new( 0.0,  1.0, -PHI), // 10
+    Vector3::new( 0.0, -1.0, -PHI), // 11
+];
+
+#[rustfmt::skip]
+pub const ICOSAHEDRON_ELEMS: &[usize] = &[
+    1, 7, 6,
+    1, 6, 8,
+    1, 8, 0,
+    1, 0, 10,
+    1, 10, 7,
+    7, 3, 6,
+    6, 3, 9,
+    6, 9, 8,
+    8, 9, 4,
+    8, 4, 0,
+    0, 4, 5,
+    0, 5, 10,
+    10, 5, 11,
+    10, 11, 7,
+    7, 11, 3,
+    3, 2, 9,
+    9, 2, 4,
+    4, 2, 5,
+    5, 2, 11,
+    11, 2, 3,
+];
