@@ -1,8 +1,12 @@
-use std::{mem, sync::Arc};
+use std::mem;
 
 use bytemuck::NoUninit;
 use wgpu::{
-    Buffer, BufferAddress, BufferUsages, Device, VertexAttribute, VertexBufferLayout, VertexFormat,
+    BlendState, Buffer, BufferAddress, BufferUsages, ColorTargetState, ColorWrites, Device, Face,
+    FragmentState, FrontFace, MultisampleState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, PolygonMode, PrimitiveState, PrimitiveTopology, RenderPipeline,
+    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, ShaderSource,
+    SurfaceConfiguration, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
     VertexStepMode,
     util::{BufferInitDescriptor, DeviceExt},
 };
@@ -10,24 +14,74 @@ use wgpu::{
 use crate::terrain::Terrain;
 
 pub struct TerrainRenderer {
-    device: Arc<Device>,
+    shader: ShaderModule,
     vertices: Option<Buffer>,
     indices: Option<Buffer>,
     num_indices: u32,
-    // pipeline: RenderPipeline,
+    pipeline: RenderPipeline,
 }
 
 impl TerrainRenderer {
-    pub fn new(device: Arc<Device>, terrain: &Terrain) -> Self {
+    pub fn new(device: &Device, surface_config: &SurfaceConfiguration) -> Self {
+        let shader = device.create_shader_module(ShaderModuleDescriptor {
+            label: Some("shader"),
+            source: ShaderSource::Wgsl(include_str!("shaders/terrain.wgsl").into()),
+        });
+
+        let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("Terrain render pipeline layout"),
+            bind_group_layouts: &[],
+            immediate_size: 0,
+        });
+
+        let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("Terrain render pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: PipelineCompilationOptions::default(),
+                buffers: &[TerrainBufferVertex::desc()],
+            },
+            primitive: PrimitiveState {
+                topology: PrimitiveTopology::TriangleList,
+                strip_index_format: None,
+                front_face: FrontFace::Ccw,
+                cull_mode: Some(Face::Back),
+                unclipped_depth: false,
+                polygon_mode: PolygonMode::Fill,
+                conservative: false,
+            },
+            depth_stencil: None,
+            multisample: MultisampleState {
+                count: 1,
+                mask: !0,
+                alpha_to_coverage_enabled: false,
+            },
+            fragment: Some(FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: PipelineCompilationOptions::default(),
+                targets: &[Some(ColorTargetState {
+                    format: surface_config.format,
+                    blend: Some(BlendState::REPLACE),
+                    write_mask: ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+
         Self {
-            device,
+            shader,
             vertices: None,
             indices: None,
-            num_indices: terrain.indices().len() as u32,
+            num_indices: 0,
+            pipeline,
         }
     }
 
-    pub fn set_geometry(&mut self, geometry: &Terrain) {
+    pub fn set_geometry(&mut self, device: &Device, geometry: &Terrain) {
         let vertices: Vec<TerrainBufferVertex> = geometry
             .vertices()
             .iter()
@@ -37,12 +91,12 @@ impl TerrainRenderer {
             })
             .collect();
 
-        self.vertices = Some(self.device.create_buffer_init(&BufferInitDescriptor {
+        self.vertices = Some(device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Vertex buffer"),
             contents: bytemuck::cast_slice(vertices.as_slice()),
             usage: BufferUsages::VERTEX,
         }));
-        self.indices = Some(self.device.create_buffer_init(&BufferInitDescriptor {
+        self.indices = Some(device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Index buffer"),
             contents: bytemuck::cast_slice(geometry.indices().as_slice()),
             usage: BufferUsages::INDEX,

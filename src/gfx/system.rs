@@ -10,19 +10,18 @@ use winit::window::Window;
 use crate::{gfx::TerrainRenderer, terrain::Terrain};
 
 pub struct System {
-    device: Arc<Device>,
-    queue: Queue,
+    window: Arc<Window>,
     surface: Surface<'static>,
+    device: Device,
+    queue: Queue,
+
     surface_config: SurfaceConfiguration,
     surface_configured: bool,
     terrain_renderer: TerrainRenderer,
-    window: Arc<Window>,
 }
 
 impl System {
     pub async fn new(window: Arc<Window>) -> anyhow::Result<Self> {
-        let size = window.inner_size();
-
         let instance = Instance::new(InstanceDescriptor {
             backends: Backends::PRIMARY,
             flags: Default::default(),
@@ -51,8 +50,8 @@ impl System {
                 trace: wgpu::Trace::Off,
             })
             .await?;
-        let device = Arc::new(device);
 
+        let size = window.inner_size();
         let surface_caps = surface.get_capabilities(&adapter);
         let suface_format = surface_caps
             .formats
@@ -71,16 +70,16 @@ impl System {
             view_formats: Vec::new(),
         };
 
-        let terrain_renderer = TerrainRenderer::new(device.clone(), &Terrain::new(100.0, 2));
+        let terrain_renderer = TerrainRenderer::new(&device, &surface_config);
 
         Ok(Self {
+            window,
+            surface,
             device,
             queue,
-            surface,
             surface_config,
             surface_configured: false,
             terrain_renderer,
-            window,
         })
     }
 
@@ -116,6 +115,6 @@ impl System {
     }
 
     pub fn set_terrain_geometry(&mut self, geometry: &Terrain) {
-        self.terrain_renderer.set_geometry(geometry);
+        self.terrain_renderer.set_geometry(&self.device, geometry);
     }
 }
