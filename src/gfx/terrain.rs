@@ -4,8 +4,8 @@ use bytemuck::NoUninit;
 use wgpu::{
     BlendState, Buffer, BufferAddress, BufferUsages, ColorTargetState, ColorWrites, Device, Face,
     FragmentState, FrontFace, MultisampleState, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, PolygonMode, PrimitiveState, PrimitiveTopology, RenderPipeline,
-    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, ShaderSource,
+    PipelineLayoutDescriptor, PolygonMode, PrimitiveState, PrimitiveTopology, RenderPass,
+    RenderPipeline, RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, ShaderSource,
     SurfaceConfiguration, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
     VertexStepMode,
     util::{BufferInitDescriptor, DeviceExt},
@@ -79,6 +79,10 @@ impl TerrainRenderer {
             num_indices: 0,
             pipeline,
         }
+    }
+
+    pub fn render(&self, render_pass: &mut RenderPass) -> anyhow::Result<()> {
+        Ok(())
     }
 
     pub fn set_geometry(&mut self, device: &Device, geometry: &Terrain) {
