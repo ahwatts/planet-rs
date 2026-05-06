@@ -16,19 +16,37 @@ pub struct Terrain {
 
 impl Terrain {
     pub fn new(radius: f32, refinements: u32) -> Self {
-        let pne = icosphere(radius, refinements);
-        let rv = Self {
-            vertices: pne
-                .positions
-                .into_iter()
-                .map(|position| TerrainVertex {
-                    position,
-                    normal: position.normalize(),
-                })
-                .collect(),
-            indices: pne.elements.iter().map(|&e| e as u32).collect(),
-        };
-        rv
+        // let pne = icosphere(radius, refinements);
+        // let rv = Self {
+        //     vertices: pne
+        //         .positions
+        //         .into_iter()
+        //         .map(|position| TerrainVertex {
+        //             position,
+        //             normal: position.normalize(),
+        //         })
+        //         .collect(),
+        //     indices: pne.elements.iter().map(|&e| e as u32).collect(),
+        // };
+        // rv
+
+        Self {
+            vertices: vec![
+                TerrainVertex {
+                    position: Vector3::new(1.0, 0.0, 0.0),
+                    normal: Vector3::new(0.0, 0.0, 1.0),
+                },
+                TerrainVertex {
+                    position: Vector3::new(0.0, 1.0, 0.0),
+                    normal: Vector3::new(0.0, 0.0, 1.0),
+                },
+                TerrainVertex {
+                    position: Vector3::new(0.0, 0.0, 0.0),
+                    normal: Vector3::new(0.0, 0.0, 1.0),
+                },
+            ],
+            indices: vec![2, 1, 0],
+        }
     }
 
     pub fn vertices(&self) -> &Vec<TerrainVertex> {

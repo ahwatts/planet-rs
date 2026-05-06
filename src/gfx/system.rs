@@ -1,7 +1,7 @@
 use std::{iter, sync::Arc};
 
 use wgpu::{
-    Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor, ExperimentalFeatures, Features, Instance, InstanceDescriptor, Limits, LoadOp, Operations, PowerPreference, Queue, RenderPassColorAttachment, RenderPassDescriptor, RequestAdapterOptions, Surface, SurfaceConfiguration, TextureUsages, TextureViewDescriptor
+    Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor, ExperimentalFeatures, Features, IndexFormat, Instance, InstanceDescriptor, Limits, LoadOp, Operations, PowerPreference, Queue, RenderPassColorAttachment, RenderPassDescriptor, RequestAdapterOptions, Surface, SurfaceConfiguration, TextureUsages, TextureViewDescriptor
 };
 use winit::window::Window;
 
@@ -80,9 +80,9 @@ impl System {
 
         let camera_uniform = CameraUniform::new(&device, scene.camera());
         let terrain_renderer = TerrainRenderer::new(
-            &device, 
-            &surface_config, 
-            camera_uniform.bind_group_layout(), 
+            &device,
+            &surface_config,
+            camera_uniform.bind_group_layout(),
             scene.terrain(),
         );
 
@@ -153,9 +153,9 @@ impl System {
                     resolve_target: None,
                     ops: Operations {
                         load: LoadOp::Clear(Color {
-                            r: 0.1,
-                            g: 0.2,
-                            b: 0.3,
+                            r: 0.0,
+                            g: 0.0,
+                            b: 0.0,
                             a: 1.0,
                         }),
                         store: wgpu::StoreOp::Store,
@@ -167,14 +167,12 @@ impl System {
                 multiview_mask: None,
             });
 
-            render_pass.set_bind_group(1, self.camera_uniform.bind_group(), &[]);
-            self.terrain_renderer.render(&mut render_pass);
-            
-            // render_pass.set_pipeline(&self.render_pipeline);
-            // render_pass.set_bind_group(0, &self.diffuse_bind_group, &[]);
-            // render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
-            // render_pass.set_index_buffer(self.index_buffer.slice(..), IndexFormat::Uint16);
-            // render_pass.draw_indexed(0..self.num_indices, 0, 0..1);
+            render_pass.set_pipeline(&self.terrain_renderer.pipeline);
+            // render_pass.set_bind_group(0, self.camera_uniform.bind_group(), &[]);
+            // render_pass.set_vertex_buffer(0, self.terrain_renderer.vertices.slice(..));
+            // render_pass.set_index_buffer(self.terrain_renderer.indices.slice(..), IndexFormat::Uint32);
+            // render_pass.draw_indexed(0..self.terrain_renderer.num_indices, 0, 0..1);
+            render_pass.draw(0..3, 0..1);
         }
 
         self.queue.submit(iter::once(encoder.finish()));

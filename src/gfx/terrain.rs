@@ -9,11 +9,11 @@ use crate::terrain::Terrain;
 
 pub struct TerrainRenderer {
     #[allow(unused)]
-    shader: ShaderModule,
-    vertices: Buffer,
-    indices: Buffer,
-    num_indices: u32,
-    pipeline: RenderPipeline,
+    pub shader: ShaderModule,
+    pub vertices: Buffer,
+    pub indices: Buffer,
+    pub num_indices: u32,
+    pub pipeline: RenderPipeline,
 }
 
 impl TerrainRenderer {
@@ -28,26 +28,25 @@ impl TerrainRenderer {
             .collect();
 
         let vertices = device.create_buffer_init(&BufferInitDescriptor {
-            label: Some("Vertex buffer"),
+            label: Some("Terrain vertex buffer"),
             contents: bytemuck::cast_slice(vertices_data.as_slice()),
             usage: BufferUsages::VERTEX,
         });
         let indices = device.create_buffer_init(&BufferInitDescriptor {
-            label: Some("Index buffer"),
+            label: Some("Terrain index buffer"),
             contents: bytemuck::cast_slice(geometry.indices().as_slice()),
             usage: BufferUsages::INDEX,
         });
 
         let shader = device.create_shader_module(ShaderModuleDescriptor {
-            label: Some("shader"),
+            label: Some("Terrain shader"),
             source: ShaderSource::Wgsl(include_str!("shaders/terrain.wgsl").into()),
         });
 
         let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("Terrain render pipeline layout"),
             bind_group_layouts: &[
-                None,
-                Some(camera_bind_group_layout),
+                // Some(camera_bind_group_layout),
             ],
             immediate_size: 0,
         });
@@ -59,13 +58,15 @@ impl TerrainRenderer {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 compilation_options: PipelineCompilationOptions::default(),
-                buffers: &[TerrainBufferVertex::desc()],
+                buffers: &[
+                    // TerrainBufferVertex::desc()
+                ],
             },
             primitive: PrimitiveState {
                 topology: PrimitiveTopology::TriangleList,
                 strip_index_format: None,
                 front_face: FrontFace::Ccw,
-                cull_mode: Some(Face::Back),
+                cull_mode: None,
                 unclipped_depth: false,
                 polygon_mode: PolygonMode::Fill,
                 conservative: false,
@@ -94,7 +95,7 @@ impl TerrainRenderer {
             shader,
             vertices,
             indices,
-            num_indices: 0,
+            num_indices: geometry.indices().len() as u32,
             pipeline,
         }
     }
