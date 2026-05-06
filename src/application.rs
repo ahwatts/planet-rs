@@ -11,22 +11,16 @@ use winit::{
     window::Window,
 };
 
-use crate::{
-    camera::Camera,
-    gfx::{self, System},
-};
+use crate::{camera::Camera, gfx::System};
 
-pub struct Application {
+pub struct ApplicationState {
     camera: Camera,
-    gfx: Option<gfx::System>,
-
-    #[cfg(target_arch = "wasm32")]
-    proxy: Option<EventLoopProxy<Self>>,
+    gfx: System,
 }
 
-impl Application {
-    pub fn new(#[cfg(target_arch = "wasm32")] event_loop: &EventLoop<Self>) -> Self {
-        Self {
+impl ApplicationState {
+    pub async fn new(window: Arc<Window>) -> anyhow::Result<Self> {
+        Ok(Self {
             camera: Camera {
                 eye: (0.0, 1.0, 2.0).into(),
                 target: (0.0, 0.0, 0.0).into(),
@@ -36,18 +30,13 @@ impl Application {
                 znear: 0.1,
                 zfar: 100.0,
             },
-            gfx: None,
-
-            #[cfg(target_arch = "wasm32")]
-            proxy: Some(event_loop.create_proxy()),
-        }
+            gfx: System::new(window).await?,
+        })
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
         self.camera.aspect = width as f32 / height as f32;
-        if let Some(gfx) = &mut self.gfx {
-            gfx.resize(width, height);
-        }
+        self.gfx.resize(width, height);
     }
 
     pub fn handle_key(&self, event_loop: &ActiveEventLoop, code: KeyCode, is_pressed: bool) {
@@ -62,21 +51,39 @@ impl Application {
     }
 
     pub fn render(&mut self) -> anyhow::Result<()> {
-        if let Some(gfx) = &mut self.gfx {
-            gfx.render()?;
-        }
+        self.gfx.render()?;
         Ok(())
     }
 }
 
-impl ApplicationHandler for Application {
+pub struct Application {
+    state: Option<ApplicationState>,
+
+    #[cfg(target_arch = "wasm32")]
+    proxy: Option<EventLoopProxy<ApplicationState>>,
+}
+
+impl Application {
+    pub fn new(#[cfg(target_arch = "wasm32")] event_loop: &EventLoop<ApplicationState>) -> Self {
+        Self {
+            state: None,
+
+            #[cfg(target_arch = "wasm32")]
+            proxy: Some(event_loop.create_proxy()),
+        }
+    }
+}
+
+impl ApplicationHandler<ApplicationState> for Application {
     fn resumed(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
         #[allow(unused_mut)]
         let mut window_attributes = Window::default_attributes();
 
         #[cfg(target_arch = "wasm32")]
         {
-            use wasm_bindgen::JsCast;
+            use wasm_bindgen::{JsCast, UnwrapThrowExt};
+            use winit::platform::web::WindowAttributesExtWebSys;
+
             const CANVAS_ID: &str = "canvas";
 
             let window = wgpu::web_sys::window().unwrap_throw();
@@ -92,16 +99,18 @@ impl ApplicationHandler for Application {
             target_arch = "wasm32" => {
                 if let Some(proxy) = self.proxy.take() {
                     wasm_bindgen_futures::spawn_local(async move {
-                        self.gfx = Some(System::new(window).expect("Unable to create canvas")).await;
-                        proxy.send_event(()).expect("Unable to send event");
+                        assert!(proxy.send_event(
+                            ApplicationState::new(window)
+                                .await
+                                .expect("Unable to create canvas")
+                        ).is_ok());
                     });
                 }
             }
             _ => {
-                self.gfx = Some(pollster::block_on(System::new(window)).unwrap());
+                self.state = Some(pollster::block_on(ApplicationState::new(window)).unwrap());
             }
         }
-
     }
 
     fn window_event(
@@ -110,16 +119,19 @@ impl ApplicationHandler for Application {
         _window_id: winit::window::WindowId,
         event: WindowEvent,
     ) {
-        if self.gfx.is_none() {
-            return;
-        }
+        let state = match &mut self.state {
+            Some(x) => x,
+            None => return,
+        };
 
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(size) => self.resize(size.width, size.height),
+            WindowEvent::Resized(size) => {
+                state.resize(size.width, size.height);
+            }
             WindowEvent::RedrawRequested => {
-                self.update();
-                match self.render() {
+                state.update();
+                match state.render() {
                     Ok(_) => {}
                     Err(e) => {
                         tracing::error!("{e}");
@@ -135,22 +147,20 @@ impl ApplicationHandler for Application {
                         ..
                     },
                 ..
-            } => self.handle_key(event_loop, code, key_state.is_pressed()),
+            } => state.handle_key(event_loop, code, key_state.is_pressed()),
             _ => {}
         }
     }
 
     #[allow(unused_mut)]
-    fn user_event(&mut self, _event_loop: &ActiveEventLoop, mut _event: ()) {
+    fn user_event(&mut self, _event_loop: &ActiveEventLoop, mut event: ApplicationState) {
         // This is where proxy.send_event() ends up
         #[cfg(target_arch = "wasm32")]
         {
-            let window = self.gfx.window();
+            let window = event.gfx.window();
             window.request_redraw();
-            self.resize(
-                window.inner_size().width,
-                window.inner_size().height,
-            );
+            event.resize(window.inner_size().width, window.inner_size().height);
         }
+        self.state = Some(event);
     }
 }

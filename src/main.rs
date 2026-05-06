@@ -226,9 +226,15 @@ fn main() {
         .build()
         .expect("Failed to create event loop");
 
-    let mut app = Application::new(
-        #[cfg(target_arch = "wasm32")]
-        &event_loop,
-    );
-    event_loop.run_app(&mut app).expect("Event loop broken");
+    cfg_select! {
+        target_arch = "wasm32" =>  {
+            use winit::platform::web::EventLoopExtWebSys;
+            let mut app = Application::new(&event_loop);
+            event_loop.spawn_app(app);
+        },
+        _ => {
+            let mut app = Application::new();
+            event_loop.run_app(&mut app).expect("Event loop broken");
+        }
+    }
 }
