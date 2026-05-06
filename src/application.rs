@@ -11,31 +11,68 @@ use winit::{
     window::Window,
 };
 
-use crate::{camera::Camera, gfx::System};
+use crate::{camera::Camera, gfx::System, terrain::Terrain};
+
+pub struct SceneState {
+    camera: Camera,
+    terrain: Terrain,
+}
+
+impl SceneState {
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            camera: Camera {
+                eye: (0.0, 0.0, 10.0).into(),
+                target: (0.0, 0.0, 0.0).into(),
+                up: Vector3::unit_y(),
+                aspect: width as f32 / height as f32,
+                fovy: 45.0,
+                znear: 0.1,
+                zfar: 100.0,
+            },
+            terrain: Terrain::new(5.0, 2),
+        }
+    }
+
+    pub fn resize(&mut self, width: u32, height: u32) {
+        self.camera.aspect = width as f32 / height as f32;
+    }
+
+    pub fn update(&mut self) {
+        // todo
+    }
+
+    pub fn prepare_render(&self, _gfx: &mut System) {
+        // todo
+    }
+
+    pub fn camera(&self) -> &Camera {
+        &self.camera
+    }
+
+    pub fn terrain(&self) -> &Terrain {
+        &self.terrain
+    }
+}
 
 pub struct ApplicationState {
-    camera: Camera,
+    scene: SceneState,    
     gfx: System,
 }
 
 impl ApplicationState {
     pub async fn new(window: Arc<Window>) -> anyhow::Result<Self> {
+        let size = window.inner_size();
+        let scene = SceneState::new(size.width, size.height);
+        let gfx = System::new(window, &scene).await?;
         Ok(Self {
-            camera: Camera {
-                eye: (0.0, 1.0, 2.0).into(),
-                target: (0.0, 0.0, 0.0).into(),
-                up: Vector3::unit_y(),
-                aspect: 4.0 / 3.0,
-                fovy: 45.0,
-                znear: 0.1,
-                zfar: 100.0,
-            },
-            gfx: System::new(window).await?,
+            scene,
+            gfx,
         })
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.camera.aspect = width as f32 / height as f32;
+        self.scene.resize(width, height);
         self.gfx.resize(width, height);
     }
 
@@ -47,10 +84,11 @@ impl ApplicationState {
     }
 
     pub fn update(&mut self) {
-        // todo
+        self.scene.update();
     }
 
     pub fn render(&mut self) -> anyhow::Result<()> {
+        self.scene.prepare_render(&mut self.gfx);
         self.gfx.render()?;
         Ok(())
     }

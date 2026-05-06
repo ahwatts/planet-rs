@@ -1,3 +1,5 @@
+#![allow(unused)]
+
 use image::{DynamicImage, GenericImageView};
 use wgpu::{
     AddressMode, Device, Extent3d, FilterMode, MipmapFilterMode, Origin3d, Queue, Sampler,

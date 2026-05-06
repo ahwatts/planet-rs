@@ -1,16 +1,12 @@
 use std::{iter, sync::Arc};
 
 use wgpu::{
-    Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor,
-    ExperimentalFeatures, Features, Instance, InstanceDescriptor, Limits, LoadOp, Operations,
-    PowerPreference, Queue, RenderPassColorAttachment, RenderPassDescriptor, RequestAdapterOptions,
-    Surface, SurfaceConfiguration, TextureUsages, TextureViewDescriptor,
+    Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor, ExperimentalFeatures, Features, Instance, InstanceDescriptor, Limits, LoadOp, Operations, PowerPreference, Queue, RenderPassColorAttachment, RenderPassDescriptor, RequestAdapterOptions, Surface, SurfaceConfiguration, TextureUsages, TextureViewDescriptor
 };
 use winit::window::Window;
 
 use crate::{
-    gfx::{CameraUniform, TerrainRenderer},
-    terrain::Terrain,
+    application::SceneState, gfx::{CameraUniform, TerrainRenderer}
 };
 
 pub struct System {
@@ -33,7 +29,7 @@ pub struct System {
 }
 
 impl System {
-    pub async fn new(window: Arc<Window>) -> anyhow::Result<Self> {
+    pub async fn new(window: Arc<Window>, scene: &SceneState) -> anyhow::Result<Self> {
         let instance = Instance::new(InstanceDescriptor {
             backends: Backends::PRIMARY,
             flags: Default::default(),
@@ -82,9 +78,13 @@ impl System {
             view_formats: Vec::new(),
         };
 
-        let camera_uniform = CameraUniform::new();
-
-        let terrain_renderer = TerrainRenderer::new(&device, &surface_config);
+        let camera_uniform = CameraUniform::new(&device, scene.camera());
+        let terrain_renderer = TerrainRenderer::new(
+            &device, 
+            &surface_config, 
+            camera_uniform.bind_group_layout(), 
+            scene.terrain(),
+        );
 
         Ok(Self {
             window,
@@ -95,9 +95,8 @@ impl System {
             surface_config,
             surface_configured: false,
 
-            terrain_renderer,
-
             camera_uniform,
+            terrain_renderer,
         })
     }
 
@@ -168,10 +167,11 @@ impl System {
                 multiview_mask: None,
             });
 
-            self.terrain_renderer.render(&mut render_pass)?;
+            render_pass.set_bind_group(1, self.camera_uniform.bind_group(), &[]);
+            self.terrain_renderer.render(&mut render_pass);
+            
             // render_pass.set_pipeline(&self.render_pipeline);
             // render_pass.set_bind_group(0, &self.diffuse_bind_group, &[]);
-            // render_pass.set_bind_group(1, &self.camera_bind_group, &[]);
             // render_pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
             // render_pass.set_index_buffer(self.index_buffer.slice(..), IndexFormat::Uint16);
             // render_pass.draw_indexed(0..self.num_indices, 0, 0..1);
@@ -202,12 +202,4 @@ impl System {
     // pub fn surface_configured(&self) -> bool {
     //     self.surface_configured
     // }
-
-    pub fn window(&self) -> &Window {
-        &self.window
-    }
-
-    pub fn set_terrain_geometry(&mut self, geometry: &Terrain) {
-        self.terrain_renderer.set_geometry(&self.device, geometry);
-    }
 }
