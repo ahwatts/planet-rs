@@ -202,4 +202,9 @@ impl System {
     // pub fn surface_configured(&self) -> bool {
     //     self.surface_configured
     // }
+
+    #[allow(unused)]
+    pub fn window(&self) -> Arc<Window> {
+        self.window.clone()
+    }
 }
