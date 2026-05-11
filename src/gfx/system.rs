@@ -169,10 +169,9 @@ impl System {
 
             render_pass.set_pipeline(&self.terrain_renderer.pipeline);
             // render_pass.set_bind_group(0, self.camera_uniform.bind_group(), &[]);
-            // render_pass.set_vertex_buffer(0, self.terrain_renderer.vertices.slice(..));
-            // render_pass.set_index_buffer(self.terrain_renderer.indices.slice(..), IndexFormat::Uint32);
-            // render_pass.draw_indexed(0..self.terrain_renderer.num_indices, 0, 0..1);
-            render_pass.draw(0..3, 0..1);
+            render_pass.set_vertex_buffer(0, self.terrain_renderer.vertices.slice(..));
+            render_pass.set_index_buffer(self.terrain_renderer.indices.slice(..), IndexFormat::Uint32);
+            render_pass.draw_indexed(0..self.terrain_renderer.num_indices, 0, 0..1);
         }
 
         self.queue.submit(iter::once(encoder.finish()));

@@ -59,7 +59,7 @@ impl TerrainRenderer {
                 entry_point: Some("vs_main"),
                 compilation_options: PipelineCompilationOptions::default(),
                 buffers: &[
-                    // TerrainBufferVertex::desc()
+                    TerrainBufferVertex::desc()
                 ],
             },
             primitive: PrimitiveState {
@@ -100,12 +100,12 @@ impl TerrainRenderer {
         }
     }
 
-    pub fn render(&self, render_pass: &mut RenderPass) {
-        render_pass.set_pipeline(&self.pipeline);
-        render_pass.set_vertex_buffer(0, self.vertices.slice(..));
-        render_pass.set_index_buffer(self.indices.slice(..), IndexFormat::Uint16);
-        render_pass.draw_indexed(0..self.num_indices, 0, 0..1);
-    }
+    // pub fn render(&self, render_pass: &mut RenderPass) {
+    //     render_pass.set_pipeline(&self.pipeline);
+    //     render_pass.set_vertex_buffer(0, self.vertices.slice(..));
+    //     render_pass.set_index_buffer(self.indices.slice(..), IndexFormat::Uint16);
+    //     render_pass.draw_indexed(0..self.num_indices, 0, 0..1);
+    // }
 }
 
 #[repr(C)]
