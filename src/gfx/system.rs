@@ -172,7 +172,7 @@ impl System {
             });
 
             render_pass.set_pipeline(&self.terrain_renderer.pipeline);
-            // render_pass.set_bind_group(0, self.camera_uniform.bind_group(), &[]);
+            render_pass.set_bind_group(0, self.camera_uniform.bind_group(), &[]);
             render_pass.set_vertex_buffer(0, self.terrain_renderer.vertices.slice(..));
             render_pass
                 .set_index_buffer(self.terrain_renderer.indices.slice(..), IndexFormat::Uint32);

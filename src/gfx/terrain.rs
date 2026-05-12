@@ -3,11 +3,11 @@ use std::mem;
 use bytemuck::NoUninit;
 use wgpu::{
     BindGroupLayout, BlendState, Buffer, BufferAddress, BufferUsages, ColorTargetState,
-    ColorWrites, Device, Face, FragmentState, FrontFace, IndexFormat, MultisampleState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode, PrimitiveState,
-    PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
-    ShaderModuleDescriptor, ShaderSource, SurfaceConfiguration, VertexAttribute,
-    VertexBufferLayout, VertexFormat, VertexState, VertexStepMode,
+    ColorWrites, Device, FragmentState, FrontFace, MultisampleState, PipelineCompilationOptions,
+    PipelineLayoutDescriptor, PolygonMode, PrimitiveState, PrimitiveTopology, RenderPipeline,
+    RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, ShaderSource,
+    SurfaceConfiguration, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
+    VertexStepMode,
     util::{BufferInitDescriptor, DeviceExt},
 };
 
@@ -56,9 +56,7 @@ impl TerrainRenderer {
 
         let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("Terrain render pipeline layout"),
-            bind_group_layouts: &[
-                // Some(camera_bind_group_layout),
-            ],
+            bind_group_layouts: &[Some(camera_bind_group_layout)],
             immediate_size: 0,
         });
 
