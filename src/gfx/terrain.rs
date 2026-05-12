@@ -2,7 +2,13 @@ use std::mem;
 
 use bytemuck::NoUninit;
 use wgpu::{
-    BindGroupLayout, BlendState, Buffer, BufferAddress, BufferUsages, ColorTargetState, ColorWrites, Device, Face, FragmentState, FrontFace, IndexFormat, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode, PrimitiveState, PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModule, ShaderModuleDescriptor, ShaderSource, SurfaceConfiguration, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState, VertexStepMode, util::{BufferInitDescriptor, DeviceExt}
+    BindGroupLayout, BlendState, Buffer, BufferAddress, BufferUsages, ColorTargetState,
+    ColorWrites, Device, Face, FragmentState, FrontFace, IndexFormat, MultisampleState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode, PrimitiveState,
+    PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
+    ShaderModuleDescriptor, ShaderSource, SurfaceConfiguration, VertexAttribute,
+    VertexBufferLayout, VertexFormat, VertexState, VertexStepMode,
+    util::{BufferInitDescriptor, DeviceExt},
 };
 
 use crate::terrain::Terrain;
@@ -17,7 +23,12 @@ pub struct TerrainRenderer {
 }
 
 impl TerrainRenderer {
-    pub fn new(device: &Device, surface_config: &SurfaceConfiguration, camera_bind_group_layout: &BindGroupLayout, geometry: &Terrain) -> Self {
+    pub fn new(
+        device: &Device,
+        surface_config: &SurfaceConfiguration,
+        camera_bind_group_layout: &BindGroupLayout,
+        geometry: &Terrain,
+    ) -> Self {
         let vertices_data: Vec<TerrainBufferVertex> = geometry
             .vertices()
             .iter()
@@ -58,9 +69,7 @@ impl TerrainRenderer {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 compilation_options: PipelineCompilationOptions::default(),
-                buffers: &[
-                    TerrainBufferVertex::desc()
-                ],
+                buffers: &[TerrainBufferVertex::desc()],
             },
             primitive: PrimitiveState {
                 topology: PrimitiveTopology::TriangleList,

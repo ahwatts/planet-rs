@@ -30,7 +30,7 @@ impl SceneState {
                 znear: 0.1,
                 zfar: 100.0,
             },
-            terrain: Terrain::new(5.0, 2),
+            terrain: Terrain::new(0.5, 2),
         }
     }
 
@@ -56,7 +56,7 @@ impl SceneState {
 }
 
 pub struct ApplicationState {
-    scene: SceneState,    
+    scene: SceneState,
     gfx: System,
 }
 
@@ -65,10 +65,7 @@ impl ApplicationState {
         let size = window.inner_size();
         let scene = SceneState::new(size.width, size.height);
         let gfx = System::new(window, &scene).await?;
-        Ok(Self {
-            scene,
-            gfx,
-        })
+        Ok(Self { scene, gfx })
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {

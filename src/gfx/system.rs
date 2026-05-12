@@ -1,12 +1,16 @@
 use std::{iter, sync::Arc};
 
 use wgpu::{
-    Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor, ExperimentalFeatures, Features, IndexFormat, Instance, InstanceDescriptor, Limits, LoadOp, Operations, PowerPreference, Queue, RenderPassColorAttachment, RenderPassDescriptor, RequestAdapterOptions, Surface, SurfaceConfiguration, TextureUsages, TextureViewDescriptor
+    Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor,
+    ExperimentalFeatures, Features, IndexFormat, Instance, InstanceDescriptor, Limits, LoadOp,
+    Operations, PowerPreference, Queue, RenderPassColorAttachment, RenderPassDescriptor,
+    RequestAdapterOptions, Surface, SurfaceConfiguration, TextureUsages, TextureViewDescriptor,
 };
 use winit::window::Window;
 
 use crate::{
-    application::SceneState, gfx::{CameraUniform, TerrainRenderer}
+    application::SceneState,
+    gfx::{CameraUniform, TerrainRenderer},
 };
 
 pub struct System {
@@ -170,7 +174,8 @@ impl System {
             render_pass.set_pipeline(&self.terrain_renderer.pipeline);
             // render_pass.set_bind_group(0, self.camera_uniform.bind_group(), &[]);
             render_pass.set_vertex_buffer(0, self.terrain_renderer.vertices.slice(..));
-            render_pass.set_index_buffer(self.terrain_renderer.indices.slice(..), IndexFormat::Uint32);
+            render_pass
+                .set_index_buffer(self.terrain_renderer.indices.slice(..), IndexFormat::Uint32);
             render_pass.draw_indexed(0..self.terrain_renderer.num_indices, 0, 0..1);
         }
 
