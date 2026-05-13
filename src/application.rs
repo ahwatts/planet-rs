@@ -22,15 +22,15 @@ impl SceneState {
     pub fn new(width: u32, height: u32) -> Self {
         Self {
             camera: Camera {
-                eye: (0.0, 0.0, 10.0).into(),
+                eye: (0.0, 0.0, 15.0).into(),
                 target: (0.0, 0.0, 0.0).into(),
                 up: Vector3::unit_y(),
                 aspect: width as f32 / height as f32,
-                fovy: 45.0,
+                fovy: 20.0,
                 znear: 0.1,
                 zfar: 100.0,
             },
-            terrain: Terrain::new(0.5, 2),
+            terrain: Terrain::new(2.0, 5),
         }
     }
 
