@@ -1,7 +1,6 @@
 use bytemuck::NoUninit;
 use wgpu::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingType, Buffer, BufferUsages, Device, ShaderStages,
+    Buffer, BufferUsages, Device,
     util::{BufferInitDescriptor, DeviceExt},
 };
 
@@ -26,8 +25,6 @@ pub struct CameraUniform {
     data: CameraUniformData,
     #[allow(unused)]
     buffer: Buffer,
-    bind_group: BindGroup,
-    bind_group_layout: BindGroupLayout,
 }
 
 impl CameraUniform {
@@ -40,42 +37,10 @@ impl CameraUniform {
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
         });
 
-        let bind_group_layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-            label: Some("Camera bind group layout"),
-            entries: &[BindGroupLayoutEntry {
-                binding: 0,
-                visibility: ShaderStages::VERTEX,
-                ty: BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-
-        let bind_group = device.create_bind_group(&BindGroupDescriptor {
-            label: Some("Camera bind group"),
-            layout: &bind_group_layout,
-            entries: &[BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
-        });
-
-        Self {
-            data,
-            buffer,
-            bind_group,
-            bind_group_layout,
-        }
+        Self { data, buffer }
     }
 
-    pub fn bind_group(&self) -> &BindGroup {
-        &self.bind_group
-    }
-
-    pub fn bind_group_layout(&self) -> &BindGroupLayout {
-        &self.bind_group_layout
+    pub fn buffer(&self) -> &Buffer {
+        &self.buffer
     }
 }

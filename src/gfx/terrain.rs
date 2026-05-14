@@ -2,16 +2,21 @@ use std::mem;
 
 use bytemuck::NoUninit;
 use wgpu::{
-    BindGroupLayout, BlendState, Buffer, BufferAddress, BufferUsages, ColorTargetState,
-    ColorWrites, DepthBiasState, DepthStencilState, Device, FragmentState, FrontFace,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor,
+    BindGroupLayoutEntry, BlendState, Buffer, BufferAddress, BufferUsages, ColorTargetState,
+    ColorWrites, DepthBiasState, DepthStencilState, Device, FragmentState, FrontFace, IndexFormat,
     MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode,
-    PrimitiveState, PrimitiveTopology, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
-    ShaderModuleDescriptor, ShaderSource, StencilState, SurfaceConfiguration, VertexAttribute,
-    VertexBufferLayout, VertexFormat, VertexState, VertexStepMode,
+    PrimitiveState, PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor,
+    ShaderModule, ShaderModuleDescriptor, ShaderSource, ShaderStages, StencilState,
+    SurfaceConfiguration, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
+    VertexStepMode,
     util::{BufferInitDescriptor, DeviceExt},
 };
 
-use crate::{gfx, terrain::Terrain};
+use crate::{
+    gfx::{self, CameraUniform},
+    terrain::Terrain,
+};
 
 pub struct TerrainRenderer {
     #[allow(unused)]
@@ -20,14 +25,15 @@ pub struct TerrainRenderer {
     pub indices: Buffer,
     pub num_indices: u32,
     pub pipeline: RenderPipeline,
+    pub camera_bind_group: BindGroup,
 }
 
 impl TerrainRenderer {
     pub fn new(
         device: &Device,
         surface_config: &SurfaceConfiguration,
-        camera_bind_group_layout: &BindGroupLayout,
         geometry: &Terrain,
+        camera: &CameraUniform,
     ) -> Self {
         let vertices_data: Vec<TerrainBufferVertex> = geometry
             .vertices()
@@ -54,9 +60,33 @@ impl TerrainRenderer {
             source: ShaderSource::Wgsl(include_str!("shaders/terrain.wgsl").into()),
         });
 
+        let camera_bind_group_layout =
+            device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+                label: Some("Terrain camera bind group layout descriptor"),
+                entries: &[BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            });
+
+        let camera_bind_group = device.create_bind_group(&BindGroupDescriptor {
+            label: Some("Terrain camera bind group"),
+            layout: &camera_bind_group_layout,
+            entries: &[BindGroupEntry {
+                binding: 0,
+                resource: camera.buffer().as_entire_binding(),
+            }],
+        });
+
         let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("Terrain render pipeline layout"),
-            bind_group_layouts: &[Some(camera_bind_group_layout)],
+            bind_group_layouts: &[Some(&camera_bind_group_layout)],
             immediate_size: 0,
         });
 
@@ -110,15 +140,17 @@ impl TerrainRenderer {
             indices,
             num_indices: geometry.indices().len() as u32,
             pipeline,
+            camera_bind_group,
         }
     }
 
-    // pub fn render(&self, render_pass: &mut RenderPass) {
-    //     render_pass.set_pipeline(&self.pipeline);
-    //     render_pass.set_vertex_buffer(0, self.vertices.slice(..));
-    //     render_pass.set_index_buffer(self.indices.slice(..), IndexFormat::Uint16);
-    //     render_pass.draw_indexed(0..self.num_indices, 0, 0..1);
-    // }
+    pub fn render(&self, render_pass: &mut RenderPass) {
+        render_pass.set_pipeline(&self.pipeline);
+        render_pass.set_bind_group(0, &self.camera_bind_group, &[]);
+        render_pass.set_vertex_buffer(0, self.vertices.slice(..));
+        render_pass.set_index_buffer(self.indices.slice(..), IndexFormat::Uint32);
+        render_pass.draw_indexed(0..self.num_indices, 0, 0..1);
+    }
 }
 
 #[repr(C)]

@@ -2,10 +2,10 @@ use std::{iter, sync::Arc};
 
 use wgpu::{
     Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor,
-    ExperimentalFeatures, Features, IndexFormat, Instance, InstanceDescriptor, Limits, LoadOp,
-    Operations, PowerPreference, Queue, RenderPassColorAttachment,
-    RenderPassDepthStencilAttachment, RenderPassDescriptor, RequestAdapterOptions, Surface,
-    SurfaceConfiguration, TextureUsages, TextureViewDescriptor,
+    ExperimentalFeatures, Features, Instance, InstanceDescriptor, Limits, LoadOp, Operations,
+    PowerPreference, Queue, RenderPassColorAttachment, RenderPassDepthStencilAttachment,
+    RenderPassDescriptor, RequestAdapterOptions, Surface, SurfaceConfiguration, TextureUsages,
+    TextureViewDescriptor,
 };
 use winit::window::Window;
 
@@ -33,6 +33,7 @@ pub struct System {
     terrain_renderer: TerrainRenderer,
 
     // Other app-specifc stuff (Uniforms)
+    #[allow(unused)]
     camera_uniform: CameraUniform,
 }
 
@@ -89,12 +90,8 @@ impl System {
         let depth_texture = gfx::Texture::create_depth_texture(&device, &surface_config);
 
         let camera_uniform = CameraUniform::new(&device, scene.camera());
-        let terrain_renderer = TerrainRenderer::new(
-            &device,
-            &surface_config,
-            camera_uniform.bind_group_layout(),
-            scene.terrain(),
-        );
+        let terrain_renderer =
+            TerrainRenderer::new(&device, &surface_config, scene.terrain(), &camera_uniform);
 
         Ok(Self {
             window,
@@ -187,12 +184,7 @@ impl System {
                 multiview_mask: None,
             });
 
-            render_pass.set_pipeline(&self.terrain_renderer.pipeline);
-            render_pass.set_bind_group(0, self.camera_uniform.bind_group(), &[]);
-            render_pass.set_vertex_buffer(0, self.terrain_renderer.vertices.slice(..));
-            render_pass
-                .set_index_buffer(self.terrain_renderer.indices.slice(..), IndexFormat::Uint32);
-            render_pass.draw_indexed(0..self.terrain_renderer.num_indices, 0, 0..1);
+            self.terrain_renderer.render(&mut render_pass);
         }
 
         self.queue.submit(iter::once(encoder.finish()));
