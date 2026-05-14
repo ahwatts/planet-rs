@@ -82,6 +82,7 @@ impl ApplicationState {
 
     pub fn update(&mut self) {
         self.scene.update();
+        self.gfx.update(&self.scene);
     }
 
     pub fn render(&mut self) -> anyhow::Result<()> {

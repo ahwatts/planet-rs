@@ -117,6 +117,10 @@ impl System {
         self.surface_configured = true;
     }
 
+    pub fn update(&mut self, scene: &SceneState) {
+        self.camera_uniform.update(scene.camera(), &self.queue);
+    }
+
     pub fn render(&mut self) -> anyhow::Result<()> {
         self.window.request_redraw();
 

@@ -1,7 +1,6 @@
 use bytemuck::NoUninit;
 use wgpu::{
-    Buffer, BufferUsages, Device,
-    util::{BufferInitDescriptor, DeviceExt},
+    Buffer, BufferUsages, Device, Queue, util::{BufferInitDescriptor, DeviceExt}
 };
 
 use crate::camera::Camera;
@@ -15,9 +14,9 @@ impl CameraUniformData {
         Self(camera.build_view_projection_matrix().into())
     }
 
-    // pub fn update_view_proj(&mut self, camera: &Camera) {
-    //     self.0 = camera.build_view_projection_matrix().into();
-    // }
+    pub fn update_view_proj(&mut self, camera: &Camera) {
+        self.0 = camera.build_view_projection_matrix().into();
+    }
 }
 
 pub struct CameraUniform {
@@ -38,6 +37,11 @@ impl CameraUniform {
         });
 
         Self { data, buffer }
+    }
+
+    pub fn update(&mut self, camera: &Camera, queue: &Queue) {
+        self.data.update_view_proj(camera);
+        queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&[self.data]));
     }
 
     pub fn buffer(&self) -> &Buffer {
