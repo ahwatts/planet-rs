@@ -3,14 +3,15 @@ use std::{iter, sync::Arc};
 use wgpu::{
     Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor,
     ExperimentalFeatures, Features, IndexFormat, Instance, InstanceDescriptor, Limits, LoadOp,
-    Operations, PowerPreference, Queue, RenderPassColorAttachment, RenderPassDescriptor,
-    RequestAdapterOptions, Surface, SurfaceConfiguration, TextureUsages, TextureViewDescriptor,
+    Operations, PowerPreference, Queue, RenderPassColorAttachment,
+    RenderPassDepthStencilAttachment, RenderPassDescriptor, RequestAdapterOptions, Surface,
+    SurfaceConfiguration, TextureUsages, TextureViewDescriptor,
 };
 use winit::window::Window;
 
 use crate::{
     application::SceneState,
-    gfx::{CameraUniform, TerrainRenderer},
+    gfx::{self, CameraUniform, TerrainRenderer, Texture},
 };
 
 pub struct System {
@@ -24,6 +25,9 @@ pub struct System {
     // Other wgpu structs
     surface_config: SurfaceConfiguration,
     surface_configured: bool,
+
+    // Depth buffer
+    depth_texture: gfx::Texture,
 
     // App-specific stuff holding wgpu handles
     terrain_renderer: TerrainRenderer,
@@ -82,6 +86,8 @@ impl System {
             view_formats: Vec::new(),
         };
 
+        let depth_texture = gfx::Texture::create_depth_texture(&device, &surface_config);
+
         let camera_uniform = CameraUniform::new(&device, scene.camera());
         let terrain_renderer = TerrainRenderer::new(
             &device,
@@ -99,6 +105,8 @@ impl System {
             surface_config,
             surface_configured: false,
 
+            depth_texture,
+
             camera_uniform,
             terrain_renderer,
         })
@@ -108,6 +116,7 @@ impl System {
         self.surface_config.width = width;
         self.surface_config.height = height;
         self.surface.configure(&self.device, &self.surface_config);
+        self.depth_texture = Texture::create_depth_texture(&self.device, &self.surface_config);
         self.surface_configured = true;
     }
 
@@ -165,7 +174,14 @@ impl System {
                         store: wgpu::StoreOp::Store,
                     },
                 })],
-                depth_stencil_attachment: None,
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                    view: &self.depth_texture.view,
+                    depth_ops: Some(Operations {
+                        load: LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
                 timestamp_writes: None,
                 occlusion_query_set: None,
                 multiview_mask: None,
