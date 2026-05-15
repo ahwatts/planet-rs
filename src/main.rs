@@ -7,6 +7,7 @@ mod application;
 mod camera;
 mod gfx;
 mod models;
+mod noise;
 mod terrain;
 
 fn main() {
