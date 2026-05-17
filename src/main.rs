@@ -1,4 +1,5 @@
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
+#[allow(unused)]
+use tracing_subscriber::{filter::{EnvFilter, LevelFilter}, layer::SubscriberExt, util::SubscriberInitExt};
 use winit::event_loop::EventLoop;
 
 use crate::application::Application;
@@ -22,14 +23,15 @@ fn main() {
                 .with_writer(MakeWebConsoleWriter::new()); // write events to the console
             let perf_layer = performance_layer()
                 .with_details_from_fields(Pretty::default());
+            let filter = EnvFilter::new("debug,naga=warn");
 
             tracing_subscriber::registry()
                 .with(fmt_layer)
                 .with(perf_layer)
+                .with(filter)
                 .init();
         }
         _ => {
-            use tracing_subscriber::EnvFilter;
             tracing_subscriber::registry()
                 .with(tracing_subscriber::fmt::layer())
                 .with(EnvFilter::from_default_env())

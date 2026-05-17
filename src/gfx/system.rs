@@ -11,7 +11,7 @@ use winit::window::Window;
 
 use crate::{
     application::SceneState,
-    gfx::{self, CameraUniform, TerrainRenderer, Texture},
+    gfx::{self, CameraUniform, TerrainRenderer},
 };
 
 pub struct System {
@@ -27,7 +27,7 @@ pub struct System {
     surface_configured: bool,
 
     // Depth buffer
-    depth_texture: gfx::Texture,
+    depth_texture: Option<gfx::Texture>,
 
     // App-specific stuff holding wgpu handles
     terrain_renderer: TerrainRenderer,
@@ -40,7 +40,10 @@ pub struct System {
 impl System {
     pub async fn new(window: Arc<Window>, scene: &SceneState) -> anyhow::Result<Self> {
         let instance = Instance::new(InstanceDescriptor {
+            #[cfg(not(target_arch = "wasm32"))]
             backends: Backends::PRIMARY,
+            #[cfg(target_arch = "wasm32")]
+            backends: Backends::GL,
             flags: Default::default(),
             memory_budget_thresholds: Default::default(),
             backend_options: Default::default(),
@@ -61,7 +64,10 @@ impl System {
             .request_device(&DeviceDescriptor {
                 label: None,
                 required_features: Features::empty(),
+                #[cfg(not(target_arch = "wasm32"))]
                 required_limits: Limits::defaults(),
+                #[cfg(target_arch = "wasm32")]
+                required_limits: Limits::downlevel_webgl2_defaults(),
                 experimental_features: ExperimentalFeatures::disabled(),
                 memory_hints: Default::default(),
                 trace: wgpu::Trace::Off,
@@ -87,7 +93,11 @@ impl System {
             view_formats: Vec::new(),
         };
 
-        let depth_texture = gfx::Texture::create_depth_texture(&device, &surface_config);
+        let depth_texture = if size.height == 0 || size.width == 0 {
+            None
+        } else {
+            Some(gfx::Texture::create_depth_texture(&device, &surface_config))
+        };
 
         let camera_uniform = CameraUniform::new(&device, scene.camera());
         let terrain_renderer =
@@ -110,11 +120,13 @@ impl System {
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.surface_config.width = width;
-        self.surface_config.height = height;
-        self.surface.configure(&self.device, &self.surface_config);
-        self.depth_texture = Texture::create_depth_texture(&self.device, &self.surface_config);
-        self.surface_configured = true;
+        if width > 0 && height > 0 {
+            self.surface_config.width = width;
+            self.surface_config.height = height;
+            self.surface.configure(&self.device, &self.surface_config);
+            self.depth_texture = Some(gfx::Texture::create_depth_texture(&self.device, &self.surface_config));
+            self.surface_configured = true;
+        }
     }
 
     pub fn update(&mut self, scene: &SceneState) {
@@ -175,13 +187,15 @@ impl System {
                         store: wgpu::StoreOp::Store,
                     },
                 })],
-                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                    view: &self.depth_texture.view,
-                    depth_ops: Some(Operations {
-                        load: LoadOp::Clear(1.0),
-                        store: wgpu::StoreOp::Store,
-                    }),
-                    stencil_ops: None,
+                depth_stencil_attachment: self.depth_texture.as_ref().map(|t| {
+                    RenderPassDepthStencilAttachment {
+                        view: &t.view,
+                        depth_ops: Some(Operations {
+                            load: LoadOp::Clear(1.0),
+                            store: wgpu::StoreOp::Store,
+                        }),
+                        stencil_ops: None,
+                    }
                 }),
                 timestamp_writes: None,
                 occlusion_query_set: None,

@@ -163,6 +163,7 @@ impl ApplicationHandler<ApplicationState> for Application {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
+                // debug!("resize: new size = {:?}", size);
                 state.resize(size.width, size.height);
             }
             WindowEvent::RedrawRequested => {
