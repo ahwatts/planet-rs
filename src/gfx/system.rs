@@ -1,5 +1,7 @@
-use std::{iter, sync::Arc};
+use std::{cmp::min, iter, sync::Arc};
 
+#[allow(unused)]
+use tracing::debug;
 use wgpu::{
     Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor,
     ExperimentalFeatures, Features, Instance, InstanceDescriptor, Limits, LoadOp, Operations,
@@ -35,6 +37,8 @@ pub struct System {
     // Other app-specifc stuff (Uniforms)
     #[allow(unused)]
     camera_uniform: CameraUniform,
+
+    max_tex_dimension: u32,
 }
 
 impl System {
@@ -43,7 +47,7 @@ impl System {
             #[cfg(not(target_arch = "wasm32"))]
             backends: Backends::PRIMARY,
             #[cfg(target_arch = "wasm32")]
-            backends: Backends::GL,
+            backends: Backends::GL | Backends::BROWSER_WEBGPU,
             flags: Default::default(),
             memory_budget_thresholds: Default::default(),
             backend_options: Default::default(),
@@ -74,6 +78,7 @@ impl System {
             })
             .await?;
 
+        let max_tex_dimension = device.limits().max_texture_dimension_2d;
         let size = window.inner_size();
         let surface_caps = surface.get_capabilities(&adapter);
         let suface_format = surface_caps
@@ -85,8 +90,8 @@ impl System {
         let surface_config = SurfaceConfiguration {
             usage: TextureUsages::RENDER_ATTACHMENT,
             format: suface_format,
-            width: size.width,
-            height: size.height,
+            width: min(size.width, max_tex_dimension),
+            height: min(size.height, max_tex_dimension),
             present_mode: surface_caps.present_modes[0],
             desired_maximum_frame_latency: 2,
             alpha_mode: surface_caps.alpha_modes[0],
@@ -116,15 +121,20 @@ impl System {
 
             camera_uniform,
             terrain_renderer,
+
+            max_tex_dimension,
         })
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
         if width > 0 && height > 0 {
-            self.surface_config.width = width;
-            self.surface_config.height = height;
+            self.surface_config.width = min(width, self.max_tex_dimension);
+            self.surface_config.height = min(height, self.max_tex_dimension);
             self.surface.configure(&self.device, &self.surface_config);
-            self.depth_texture = Some(gfx::Texture::create_depth_texture(&self.device, &self.surface_config));
+            self.depth_texture = Some(gfx::Texture::create_depth_texture(
+                &self.device,
+                &self.surface_config,
+            ));
             self.surface_configured = true;
         }
     }
@@ -210,26 +220,6 @@ impl System {
 
         Ok(())
     }
-
-    // pub fn device(&self) -> &Device {
-    //     &self.device
-    // }
-
-    // pub fn queue(&self) -> &Queue {
-    //     &self.queue
-    // }
-
-    // pub fn surface(&self) -> &Surface<'static> {
-    //     &self.surface
-    // }
-
-    // pub fn surface_config(&self) -> &SurfaceConfiguration {
-    //     &self.surface_config
-    // }
-
-    // pub fn surface_configured(&self) -> bool {
-    //     self.surface_configured
-    // }
 
     #[allow(unused)]
     pub fn window(&self) -> Arc<Window> {

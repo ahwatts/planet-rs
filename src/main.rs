@@ -1,5 +1,9 @@
 #[allow(unused)]
-use tracing_subscriber::{filter::{EnvFilter, LevelFilter}, layer::SubscriberExt, util::SubscriberInitExt};
+use tracing_subscriber::{
+    filter::{EnvFilter, LevelFilter},
+    layer::SubscriberExt,
+    util::SubscriberInitExt,
+};
 use winit::event_loop::EventLoop;
 
 use crate::application::Application;
@@ -12,6 +16,9 @@ mod noise;
 mod terrain;
 
 fn main() {
+    #[cfg(target_arch = "wasm32")]
+    console_error_panic_hook::set_once();
+
     cfg_select! {
         target_arch = "wasm32" => {
             use tracing_subscriber::fmt::format::Pretty;

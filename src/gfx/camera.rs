@@ -1,6 +1,7 @@
 use bytemuck::NoUninit;
 use wgpu::{
-    Buffer, BufferUsages, Device, Queue, util::{BufferInitDescriptor, DeviceExt}
+    Buffer, BufferUsages, Device, Queue,
+    util::{BufferInitDescriptor, DeviceExt},
 };
 
 use crate::camera::Camera;
