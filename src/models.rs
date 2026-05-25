@@ -89,10 +89,19 @@ impl<F: BaseFloat> PositionsAndElements<F> {
         // Build up an adjacency map
         let mut adj_map = HashMap::new();
         for (tid, es) in self.elements.as_slice().chunks_exact(3).enumerate() {
-            let base_elem = 3*tid;
-            adj_map.entry(es[0]).or_insert_with(Vec::new).push(base_elem);
-            adj_map.entry(es[1]).or_insert_with(Vec::new).push(base_elem);
-            adj_map.entry(es[2]).or_insert_with(Vec::new).push(base_elem);
+            let base_elem = 3 * tid;
+            adj_map
+                .entry(es[0])
+                .or_insert_with(Vec::new)
+                .push(base_elem);
+            adj_map
+                .entry(es[1])
+                .or_insert_with(Vec::new)
+                .push(base_elem);
+            adj_map
+                .entry(es[2])
+                .or_insert_with(Vec::new)
+                .push(base_elem);
         }
 
         let mut normals = vec![Vector3::zero(); self.positions.len()];

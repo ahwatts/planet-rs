@@ -14,8 +14,8 @@ use wgpu::{
 };
 
 use crate::{
-    gfx::{self, CameraUniform},
-    terrain::Terrain,
+    gfx::{self, CameraUniform, transform::TransformUniform},
+    terrain::Terrain, transform::Transform,
 };
 
 pub struct TerrainRenderer {
@@ -26,6 +26,9 @@ pub struct TerrainRenderer {
     pub num_indices: u32,
     pub pipeline: RenderPipeline,
     pub camera_bind_group: BindGroup,
+    pub xform: Transform,
+    pub xform_uniform: TransformUniform,
+    pub xform_bind_group: BindGroup,
 }
 
 impl TerrainRenderer {
@@ -43,6 +46,9 @@ impl TerrainRenderer {
                 normal: [v.normal.x, v.normal.y, v.normal.z],
             })
             .collect();
+
+        let xform = Transform::default();
+        let xform_uniform = TransformUniform::new(device, &xform);
 
         let vertices = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Terrain vertex buffer"),
@@ -63,16 +69,18 @@ impl TerrainRenderer {
         let camera_bind_group_layout =
             device.create_bind_group_layout(&BindGroupLayoutDescriptor {
                 label: Some("Terrain camera bind group layout descriptor"),
-                entries: &[BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
+                entries: &[
+                    BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: ShaderStages::VERTEX,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
                     },
-                    count: None,
-                }],
+                ],
             });
 
         let camera_bind_group = device.create_bind_group(&BindGroupDescriptor {
@@ -84,9 +92,34 @@ impl TerrainRenderer {
             }],
         });
 
+        let xform_bind_group_layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+                label: Some("Terrain transform bind group layout descriptor"),
+                entries: &[
+                    BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: ShaderStages::VERTEX,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: false,
+                            min_binding_size: None,
+                        },
+                        count: None,
+                    },
+                ],
+        });
+
+        let xform_bind_group = device.create_bind_group(&BindGroupDescriptor {
+            label: Some("Terrain transform bind group"),
+            layout: &xform_bind_group_layout,
+            entries: &[BindGroupEntry {
+                binding: 0,
+                resource: xform_uniform.buffer().as_entire_binding(),
+            }]
+        });
+
         let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("Terrain render pipeline layout"),
-            bind_group_layouts: &[Some(&camera_bind_group_layout)],
+            bind_group_layouts: &[Some(&camera_bind_group_layout), Some(&xform_bind_group_layout)],
             immediate_size: 0,
         });
 
@@ -141,12 +174,16 @@ impl TerrainRenderer {
             num_indices: geometry.indices().len() as u32,
             pipeline,
             camera_bind_group,
+            xform,
+            xform_uniform,
+            xform_bind_group,
         }
     }
 
     pub fn render(&self, render_pass: &mut RenderPass) {
         render_pass.set_pipeline(&self.pipeline);
         render_pass.set_bind_group(0, &self.camera_bind_group, &[]);
+        render_pass.set_bind_group(1, &self.xform_bind_group, &[]);
         render_pass.set_vertex_buffer(0, self.vertices.slice(..));
         render_pass.set_index_buffer(self.indices.slice(..), IndexFormat::Uint32);
         render_pass.draw_indexed(0..self.num_indices, 0, 0..1);

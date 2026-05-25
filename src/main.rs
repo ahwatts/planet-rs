@@ -14,6 +14,7 @@ mod gfx;
 mod models;
 mod noise;
 mod terrain;
+mod transform;
 
 fn main() {
     #[cfg(target_arch = "wasm32")]

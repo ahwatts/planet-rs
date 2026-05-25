@@ -8,15 +8,22 @@ use crate::camera::Camera;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, NoUninit)]
-pub struct CameraUniformData([[f32; 4]; 4]);
+pub struct CameraUniformData {
+    view: [[f32; 4]; 4],
+    proj: [[f32; 4]; 4],
+}
 
 impl CameraUniformData {
     pub fn new(camera: &Camera) -> Self {
-        Self(camera.build_view_projection_matrix().into())
+        Self {
+            view: camera.view_matrix().into(),
+            proj: camera.projection_matrix().into(),
+        }
     }
 
     pub fn update_view_proj(&mut self, camera: &Camera) {
-        self.0 = camera.build_view_projection_matrix().into();
+        self.view = camera.view_matrix().into();
+        self.proj = camera.projection_matrix().into();
     }
 }
 

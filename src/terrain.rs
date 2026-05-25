@@ -26,12 +26,10 @@ impl Terrain {
 
         Self {
             vertices: pne
-                .positions.into_iter()
+                .positions
+                .into_iter()
                 .zip(normals.into_iter())
-                .map(|(position, normal)| TerrainVertex {
-                    position,
-                    normal,
-                })
+                .map(|(position, normal)| TerrainVertex { position, normal })
                 .collect(),
             indices: pne.elements.iter().map(|&e| e as u32).collect(),
         }

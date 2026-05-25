@@ -1,7 +1,14 @@
 use std::iter;
 
-use cgmath::{BaseFloat, InnerSpace, Vector2, Vector3, Zero, num_traits::{FloatConst, Num, NumCast}, vec2, vec3};
-use rand::{distr::{Distribution, Uniform, uniform::SampleUniform}, seq::SliceRandom};
+use cgmath::{
+    BaseFloat, InnerSpace, Vector2, Vector3, Zero,
+    num_traits::{FloatConst, Num, NumCast},
+    vec2, vec3,
+};
+use rand::{
+    distr::{Distribution, Uniform, uniform::SampleUniform},
+    seq::SliceRandom,
+};
 
 #[allow(unused)]
 pub struct PerlinNoise2d<T: BaseFloat + SampleUniform + FloatConst, const P: usize = 256> {
@@ -26,10 +33,7 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T,
         perms_y.shuffle(&mut rng);
 
         let theta_gen = Uniform::<T>::new(&T::zero(), T::from(2.0).unwrap() * T::PI()).unwrap();
-        let zipper = iter::zip(
-            grads.iter_mut(),
-            theta_gen.sample_iter(&mut rng),
-        );
+        let zipper = iter::zip(grads.iter_mut(), theta_gen.sample_iter(&mut rng));
         for (v, theta) in zipper {
             v.x = theta.cos();
             v.y = theta.sin();
@@ -49,8 +53,12 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T,
         let (xt, yt) = (x - xf, y - yf);
 
         let (x0, y0) = (
-            xf.to_usize().map(|v| v.rem_euclid(P - 1)).unwrap_or_default(),
-            yf.to_usize().map(|v| v.rem_euclid(P - 1)).unwrap_or_default(),
+            xf.to_usize()
+                .map(|v| v.rem_euclid(P - 1))
+                .unwrap_or_default(),
+            yf.to_usize()
+                .map(|v| v.rem_euclid(P - 1))
+                .unwrap_or_default(),
         );
         let (x1, y1) = ((x0 + 1).rem_euclid(P - 1), (y0 + 1).rem_euclid(P - 1));
 
@@ -104,7 +112,8 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T,
         let mut grads = [Vector3::zero(); P];
         let mut rng = rand::rng();
 
-        let perms_zipper = perms_x.iter_mut()
+        let perms_zipper = perms_x
+            .iter_mut()
             .zip(perms_y.iter_mut())
             .zip(perms_z.iter_mut())
             .enumerate();
@@ -121,7 +130,8 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T,
         let cos_phi_gen = Uniform::new(-T::one(), T::one()).unwrap();
         let mut rng2 = rand::rng();
 
-        let grads_zipper = grads.iter_mut()
+        let grads_zipper = grads
+            .iter_mut()
             .zip(theta_gen.sample_iter(&mut rng))
             .zip(cos_phi_gen.sample_iter(&mut rng2));
 
@@ -147,9 +157,15 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T,
         let (xt, yt, zt) = (x - xf, y - yf, z - zf);
 
         let (x0, y0, z0) = (
-            xf.to_usize().map(|v| v.rem_euclid(P - 1)).unwrap_or_default(),
-            yf.to_usize().map(|v| v.rem_euclid(P - 1)).unwrap_or_default(),
-            zf.to_usize().map(|v| v.rem_euclid(P - 1)).unwrap_or_default(),
+            xf.to_usize()
+                .map(|v| v.rem_euclid(P - 1))
+                .unwrap_or_default(),
+            yf.to_usize()
+                .map(|v| v.rem_euclid(P - 1))
+                .unwrap_or_default(),
+            zf.to_usize()
+                .map(|v| v.rem_euclid(P - 1))
+                .unwrap_or_default(),
         );
         let (x1, y1, z1) = (
             (x0 + 1).rem_euclid(P - 1),
