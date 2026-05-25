@@ -1,27 +1,29 @@
-#![allow(dead_code)]
+use std::iter;
 
-use std::{f32::consts::PI, iter};
+use cgmath::{BaseFloat, InnerSpace, Vector2, Vector3, Zero, num_traits::{FloatConst, Num, NumCast}, vec2, vec3};
+use rand::{distr::{Distribution, Uniform, uniform::SampleUniform}, seq::SliceRandom};
 
-use cgmath::{InnerSpace, Vector2, Zero, vec2};
-use rand::{distr::{Distribution, Uniform}, seq::SliceRandom};
-
-pub struct PerlinNoise {
-    permutations: [u8; 256],
-    grads: [Vector2<f32>; 256],
+pub struct PerlinNoise2d<T: BaseFloat + SampleUniform + FloatConst, const P: usize = 256> {
+    perms_x: [u8; P],
+    perms_y: [u8; P],
+    grads: [Vector2<T>; P],
 }
 
-impl PerlinNoise {
+impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T, P> {
     pub fn new() -> Self {
-        let mut permutations = [0; 256];
-        let mut grads = [Vector2::zero(); 256];
+        let mut perms_x = [0; P];
+        let mut perms_y = [0; P];
+        let mut grads = [Vector2::zero(); P];
         let mut rng = rand::rng();
 
-        for (i, v) in permutations.iter_mut().enumerate() {
-            *v = i as u8;
+        for (i, (vx, vy)) in iter::zip(perms_x.iter_mut(), perms_y.iter_mut()).enumerate() {
+            *vx = i as u8;
+            *vy = i as u8;
         }
-        permutations.shuffle(&mut rng);
+        perms_x.shuffle(&mut rng);
+        perms_y.shuffle(&mut rng);
 
-        let theta_gen = Uniform::new(0.0, 2.0*PI).unwrap();
+        let theta_gen = Uniform::<T>::new(&T::zero(), T::from(2.0).unwrap() * T::PI()).unwrap();
         let zipper = iter::zip(
             grads.iter_mut(),
             theta_gen.sample_iter(&mut rng),
@@ -31,95 +33,196 @@ impl PerlinNoise {
             v.y = theta.sin();
         }
 
-        Self {
-            permutations,
+        let rv = Self {
+            perms_x,
+            perms_y,
             grads,
-        }
+        };
+
+        rv
     }
 
-    pub fn noise2d(&self, x: f32, y: f32) -> f32 {
-        dbg!((x, y));
-        // min, max coordinates for the tile (x, y) is in.
-        let xa = x.floor();
-        let ya = y.floor();
+    pub fn noise(&self, x: T, y: T) -> T {
+        let (xf, yf) = (x.floor(), y.floor());
+        let (xt, yt) = (x - xf, y - yf);
 
-        let i = (xa as usize) % 256;
-        let j = (ya as usize) % 256;
-        dbg!((i, j));
+        let (x0, y0) = (
+            xf.to_usize().map(|v| v.rem_euclid(P - 1)).unwrap_or_default(),
+            yf.to_usize().map(|v| v.rem_euclid(P - 1)).unwrap_or_default(),
+        );
+        let (x1, y1) = ((x0 + 1).rem_euclid(P - 1), (y0 + 1).rem_euclid(P - 1));
 
-        let u = x - xa;
-        let v = y - ya;
-        dbg!((u, v));
+        // pXY: Vectors from the point to the corners of its grid square.
+        let p00 = vec2(xt, yt);
+        let p01 = vec2(xt, yt - T::one());
+        let p10 = vec2(xt - T::one(), yt);
+        let p11 = vec2(xt - T::one(), yt - T::one());
 
-        // lower left: from (xa, ya), gradient for (i, j)
-        let ll_vec = vec2(u, v);
-        let ll_hash = self.hash(i, j);
-        let ll_grad = self.grads[ll_hash];
-        let ll = ll_vec.dot(ll_grad);
-        // dbg!(ll_vec, ll_hash, ll_grad, ll);
+        // gXY: Gradient vectors at the corners of the grid square.
+        let g00 = self.grads[self.hash(x0, y0)];
+        let g01 = self.grads[self.hash(x0, y1)];
+        let g10 = self.grads[self.hash(x1, y0)];
+        let g11 = self.grads[self.hash(x1, y1)];
 
-        // lower right from (xa + 1, ya), gradient (i + 1, j)
-        let lr_vec = vec2(1.0 - u, v);
-        let lr_hash = self.hash(i + 1, j);
-        let lr_grad = self.grads[lr_hash];
-        let lr = lr_vec.dot(lr_grad);
-        // dbg!(lr_vec, lr_hash, lr_grad, lr);
+        // vXY: pXY dot gXY.
+        let v00 = p00.dot(g00);
+        let v01 = p01.dot(g01);
+        let v10 = p10.dot(g10);
+        let v11 = p11.dot(g11);
 
-        // Upper left: from (xa, ya + 1), gradient for (i, j + 1)
-        let ul_vec = vec2(u, 1.0 - v);
-        let ul_hash = self.hash(i, j + 1);
-        let ul_grad = self.grads[ul_hash];
-        let ul = ul_vec.dot(ul_grad);
-        // dbg!(ul_vec, ul_hash, ul_grad, ll);
+        // Convert the point to interpolation parameters.
+        let (u, v) = (fade(xt), fade(yt));
 
-        // upper right from (xa + 1, ya + 1), gradient (i + 1, j + 1)
-        let ur_vec = vec2(1.0 - u, 1.0 - v);
-        let ur_hash = self.hash(i + 1, j + 1);
-        let ur_grad = self.grads[ur_hash];
-        let ur = ur_vec.dot(ur_grad);
-        // dbg!(ur_vec, ur_hash, ur_grad, ur);
+        // lerp across x.
+        let v0 = lerp(v00, v10, u);
+        let v1 = lerp(v01, v11, u);
 
-
-        // // indices of the tile grid.
-        // let i: usize = NumCast::from(xf).unwrap();
-        // let j: usize = NumCast::from(yf).unwrap();
-
-        // // Smoothed coordinates within the tile.
-        // let u = fade(x - xf);
-        // let v = fade(y - yf);
-
-        // let accum = T::zero();
-        // for di in (0..2) {
-        //     for dj in (0..2) {
-        //         let grad = self.rand_vec2[self.hash((i + di) & 255, (j + dj) & 255)];
-
-        //     }
-        // }
-
-        ll + lr + ul + ur
+        // lerp across y.
+        lerp(v0, v1, v)
     }
 
     #[inline]
     fn hash(&self, i: usize, j: usize) -> usize {
-        let p = &self.permutations;
-
-        // Original noise hashing
-        p[p[(p[i % 256] as usize + j) % 256] as usize % 256] as usize
+        (self.perms_x[i] ^ self.perms_y[j]) as usize
     }
 }
 
-// fn fade<T: BaseFloat>(t: T) -> T {
-//     if t < T::zero() { return T::zero(); }
-//     if t > T::one() { return T::one(); }
+pub struct PerlinNoise3d<T: BaseFloat + SampleUniform + FloatConst, const P: usize = 256> {
+    perms_x: [u8; P],
+    perms_y: [u8; P],
+    perms_z: [u8; P],
+    grads: [Vector3<T>; P],
+}
 
-//     // Original smoothstep function: -2t^3 + 3t^2
-//     // let two = T::from(2).unwrap();
-//     // let three = T::from(3).unwrap();
-//     // t * t * (three - two * t)
+impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T, P> {
+    pub fn new() -> Self {
+        let mut perms_x = [0; P];
+        let mut perms_y = [0; P];
+        let mut perms_z = [0; P];
+        let mut grads = [Vector3::zero(); P];
+        let mut rng = rand::rng();
 
-//     // Quintic smoothstep function: 6t^5 - 15t^4 + 10t^3
-//     let six = T::from(6).unwrap();
-//     let fifteen = T::from(15).unwrap();
-//     let ten = T::from(10).unwrap();
-//     t * t * t * (t * (t * six - fifteen) + ten)
-// }
+        let perms_zipper = perms_x.iter_mut()
+            .zip(perms_y.iter_mut())
+            .zip(perms_z.iter_mut())
+            .enumerate();
+        for (i, ((vx, vy), vz)) in perms_zipper {
+            *vx = i as u8;
+            *vy = i as u8;
+            *vz = i as u8;
+        }
+        perms_x.shuffle(&mut rng);
+        perms_y.shuffle(&mut rng);
+        perms_z.shuffle(&mut rng);
+
+        let theta_gen = Uniform::new(T::zero(), T::from(2.0).unwrap() * T::PI()).unwrap();
+        let cos_phi_gen = Uniform::new(-T::one(), T::one()).unwrap();
+        let mut rng2 = rand::rng();
+
+        let grads_zipper = grads.iter_mut()
+            .zip(theta_gen.sample_iter(&mut rng))
+            .zip(cos_phi_gen.sample_iter(&mut rng2));
+
+        for ((v, theta), cos_phi) in grads_zipper {
+            let phi = cos_phi.acos();
+            v.x = phi.sin() * theta.cos();
+            v.y = phi.sin() * theta.sin();
+            v.z = cos_phi;
+        }
+
+        let rv = Self {
+            perms_x,
+            perms_y,
+            perms_z,
+            grads,
+        };
+
+        rv
+    }
+
+    pub fn noise(&self, x: T, y: T, z: T) -> T {
+        let (xf, yf, zf) = (x.floor(), y.floor(), z.floor());
+        let (xt, yt, zt) = (x - xf, y - yf, z - zf);
+
+        let (x0, y0, z0) = (
+            xf.to_usize().map(|v| v.rem_euclid(P - 1)).unwrap_or_default(),
+            yf.to_usize().map(|v| v.rem_euclid(P - 1)).unwrap_or_default(),
+            zf.to_usize().map(|v| v.rem_euclid(P - 1)).unwrap_or_default(),
+        );
+        let (x1, y1, z1) = (
+            (x0 + 1).rem_euclid(P - 1),
+            (y0 + 1).rem_euclid(P - 1),
+            (z0 + 1).rem_euclid(P - 1),
+        );
+
+        // pXYZ: Vectors from the corners of its grid cube to the point.
+        let one = T::one();
+        let p000 = vec3(xt, yt, zt);
+        let p001 = vec3(xt, yt, zt - one);
+        let p010 = vec3(xt, yt - one, zt);
+        let p011 = vec3(xt, yt - one, zt - one);
+        let p100 = vec3(xt - one, yt, zt);
+        let p101 = vec3(xt - one, yt, zt - one);
+        let p110 = vec3(xt - one, yt - one, zt);
+        let p111 = vec3(xt - one, yt - one, zt - one);
+
+
+        // gXYZ: Gradient vectors at the corners of the grid cube.
+        let g000 = self.grads[self.hash(x0, y0, z0)];
+        let g001 = self.grads[self.hash(x0, y0, z1)];
+        let g010 = self.grads[self.hash(x0, y1, z0)];
+        let g011 = self.grads[self.hash(x0, y1, z1)];
+        let g100 = self.grads[self.hash(x1, y0, z0)];
+        let g101 = self.grads[self.hash(x1, y0, z1)];
+        let g110 = self.grads[self.hash(x1, y1, z0)];
+        let g111 = self.grads[self.hash(x1, y1, z1)];
+
+
+        // vXYZ: pXYZ dot gXYZ.
+        let v000 = p000.dot(g000);
+        let v001 = p001.dot(g001);
+        let v010 = p010.dot(g010);
+        let v011 = p011.dot(g011);
+        let v100 = p100.dot(g100);
+        let v101 = p101.dot(g101);
+        let v110 = p110.dot(g110);
+        let v111 = p111.dot(g111);
+
+        // Convert the point to interpolation parameters.
+        let (u, v, w) = (fade(xt), fade(yt), fade(zt));
+
+        // vXY: lerp across z.
+        let v00 = lerp(v000, v001, w);
+        let v01 = lerp(v010, v011, w);
+        let v10 = lerp(v100, v101, w);
+        let v11 = lerp(v110, v111, w);
+
+        // vX: lerp across y.
+        let v0 = lerp(v00, v01, v);
+        let v1 = lerp(v10, v11, v);
+
+        // lerp across x.
+        lerp(v0, v1, u)
+    }
+
+    #[inline]
+    fn hash(&self, i: usize, j: usize, k: usize) -> usize {
+        (self.perms_x[i] ^ self.perms_y[j] ^ self.perms_z[k]) as usize
+    }
+}
+
+#[inline]
+fn lerp<T: Num + Copy>(a: T, b: T, t: T) -> T {
+    t * (b - a) + a
+}
+
+#[inline]
+fn fade<T: Num + NumCast + Copy>(t: T) -> T {
+    // t
+    // t * t * (3.0 - 2.0 * t)
+
+    let six = T::from(6.0).unwrap();
+    let fifteen = T::from(15.0).unwrap();
+    let ten = T::from(10.0).unwrap();
+    t * t * t * (t * (t * six - fifteen) + ten)
+}
