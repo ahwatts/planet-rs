@@ -15,7 +15,8 @@ use wgpu::{
 
 use crate::{
     gfx::{self, CameraUniform, transform::TransformUniform},
-    terrain::Terrain, transform::Transform,
+    terrain::Terrain,
+    transform::Transform,
 };
 
 pub struct TerrainRenderer {
@@ -26,7 +27,9 @@ pub struct TerrainRenderer {
     pub num_indices: u32,
     pub pipeline: RenderPipeline,
     pub camera_bind_group: BindGroup,
+    #[allow(dead_code)]
     pub xform: Transform,
+    #[allow(dead_code)]
     pub xform_uniform: TransformUniform,
     pub xform_bind_group: BindGroup,
 }
@@ -69,18 +72,16 @@ impl TerrainRenderer {
         let camera_bind_group_layout =
             device.create_bind_group_layout(&BindGroupLayoutDescriptor {
                 label: Some("Terrain camera bind group layout descriptor"),
-                entries: &[
-                    BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: ShaderStages::VERTEX,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
+                entries: &[BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
                     },
-                ],
+                    count: None,
+                }],
             });
 
         let camera_bind_group = device.create_bind_group(&BindGroupDescriptor {
@@ -93,19 +94,17 @@ impl TerrainRenderer {
         });
 
         let xform_bind_group_layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-                label: Some("Terrain transform bind group layout descriptor"),
-                entries: &[
-                    BindGroupLayoutEntry {
-                        binding: 0,
-                        visibility: ShaderStages::VERTEX,
-                        ty: wgpu::BindingType::Buffer {
-                            ty: wgpu::BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                        count: None,
-                    },
-                ],
+            label: Some("Terrain transform bind group layout descriptor"),
+            entries: &[BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
         });
 
         let xform_bind_group = device.create_bind_group(&BindGroupDescriptor {
@@ -114,12 +113,15 @@ impl TerrainRenderer {
             entries: &[BindGroupEntry {
                 binding: 0,
                 resource: xform_uniform.buffer().as_entire_binding(),
-            }]
+            }],
         });
 
         let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("Terrain render pipeline layout"),
-            bind_group_layouts: &[Some(&camera_bind_group_layout), Some(&xform_bind_group_layout)],
+            bind_group_layouts: &[
+                Some(&camera_bind_group_layout),
+                Some(&xform_bind_group_layout),
+            ],
             immediate_size: 0,
         });
 

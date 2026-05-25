@@ -17,6 +17,7 @@ impl Default for Transform {
 }
 
 impl Transform {
+    #[allow(dead_code)]
     pub fn new() -> Self {
         Default::default()
     }
