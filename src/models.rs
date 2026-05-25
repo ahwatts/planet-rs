@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use cgmath::{BaseFloat, InnerSpace, Vector3, num_traits::NumCast};
+use cgmath::{BaseFloat, InnerSpace, Vector3, Zero, num_traits::NumCast};
 
 #[derive(Clone)]
 pub struct PositionsAndElements<F: BaseFloat> {
@@ -83,6 +83,53 @@ impl<F: BaseFloat> PositionsAndElements<F> {
         }
 
         rv
+    }
+
+    pub fn compute_normals(&self) -> Vec<Vector3<F>> {
+        // Build up an adjacency map
+        let mut adj_map = HashMap::new();
+        for (tid, es) in self.elements.as_slice().chunks_exact(3).enumerate() {
+            let base_elem = 3*tid;
+            adj_map.entry(es[0]).or_insert_with(Vec::new).push(base_elem);
+            adj_map.entry(es[1]).or_insert_with(Vec::new).push(base_elem);
+            adj_map.entry(es[2]).or_insert_with(Vec::new).push(base_elem);
+        }
+
+        let mut normals = vec![Vector3::zero(); self.positions.len()];
+        for (vid, n) in normals.iter_mut().enumerate() {
+            for tid in adj_map.get(&vid).unwrap() {
+                let vid1 = self.elements[tid + 0];
+                let vid2 = self.elements[tid + 1];
+                let vid3 = self.elements[tid + 2];
+                let v1 = &self.positions[vid1];
+                let v2 = &self.positions[vid2];
+                let v3 = &self.positions[vid3];
+
+                let cross = (v2 - v1).cross(v3 - v1);
+                let face_normal = cross.normalize();
+                let area = cross.magnitude();
+
+                let mut s1 = Vector3::zero();
+                let mut s2 = Vector3::zero();
+                if vid == vid1 {
+                    s1 = v1 - v2;
+                    s2 = v1 - v3;
+                } else if vid == vid2 {
+                    s1 = v2 - v1;
+                    s2 = v2 - v3;
+                } else if vid == vid3 {
+                    s1 = v3 - v1;
+                    s2 = v3 - v2;
+                }
+                let angle = (s1.dot(s2) / s1.magnitude() / s2.magnitude()).acos();
+
+                *n += face_normal * area * angle;
+            }
+
+            *n = n.normalize();
+        }
+
+        normals
     }
 }
 

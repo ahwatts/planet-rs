@@ -1,4 +1,4 @@
-use cgmath::{InnerSpace, Vector3};
+use cgmath::Vector3;
 
 use crate::{models::icosphere, noise::PerlinNoise3d};
 
@@ -22,14 +22,15 @@ impl Terrain {
             let n = noise.noise(pos.x, pos.y, pos.z);
             *pos *= n / 8.0 + 1.0;
         }
+        let normals = pne.compute_normals();
 
         Self {
             vertices: pne
-                .positions
-                .into_iter()
-                .map(|position| TerrainVertex {
+                .positions.into_iter()
+                .zip(normals.into_iter())
+                .map(|(position, normal)| TerrainVertex {
                     position,
-                    normal: position.normalize(),
+                    normal,
                 })
                 .collect(),
             indices: pne.elements.iter().map(|&e| e as u32).collect(),
