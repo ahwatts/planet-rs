@@ -1,6 +1,6 @@
 use cgmath::{InnerSpace, Vector3};
 
-use crate::models::icosphere;
+use crate::{models::icosphere, noise::PerlinNoise3d};
 
 #[derive(Clone, Debug)]
 pub struct TerrainVertex {
@@ -15,8 +15,14 @@ pub struct Terrain {
 }
 
 impl Terrain {
-    pub fn new(radius: f32, refinements: u32) -> Self {
-        let pne = icosphere(radius, refinements);
+    pub fn new(radius: f32, refinements: u32, noise: &PerlinNoise3d<f32>) -> Self {
+        let mut pne = icosphere(radius, refinements);
+
+        for pos in pne.positions.iter_mut() {
+            let n = noise.noise(pos.x, pos.y, pos.z);
+            *pos *= n / 8.0 + 1.0;
+        }
+
         Self {
             vertices: pne
                 .positions

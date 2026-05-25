@@ -3,12 +3,14 @@ use std::iter;
 use cgmath::{BaseFloat, InnerSpace, Vector2, Vector3, Zero, num_traits::{FloatConst, Num, NumCast}, vec2, vec3};
 use rand::{distr::{Distribution, Uniform, uniform::SampleUniform}, seq::SliceRandom};
 
+#[allow(unused)]
 pub struct PerlinNoise2d<T: BaseFloat + SampleUniform + FloatConst, const P: usize = 256> {
     perms_x: [u8; P],
     perms_y: [u8; P],
     grads: [Vector2<T>; P],
 }
 
+#[allow(unused)]
 impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T, P> {
     pub fn new() -> Self {
         let mut perms_x = [0; P];
@@ -166,7 +168,6 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T,
         let p110 = vec3(xt - one, yt - one, zt);
         let p111 = vec3(xt - one, yt - one, zt - one);
 
-
         // gXYZ: Gradient vectors at the corners of the grid cube.
         let g000 = self.grads[self.hash(x0, y0, z0)];
         let g001 = self.grads[self.hash(x0, y0, z1)];
@@ -176,7 +177,6 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T,
         let g101 = self.grads[self.hash(x1, y0, z1)];
         let g110 = self.grads[self.hash(x1, y1, z0)];
         let g111 = self.grads[self.hash(x1, y1, z1)];
-
 
         // vXYZ: pXYZ dot gXYZ.
         let v000 = p000.dot(g000);

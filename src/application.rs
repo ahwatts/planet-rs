@@ -11,7 +11,7 @@ use winit::{
     window::Window,
 };
 
-use crate::{camera::Camera, gfx::System, terrain::Terrain};
+use crate::{camera::Camera, gfx::System, noise::PerlinNoise3d, terrain::Terrain};
 
 pub struct SceneState {
     camera: Camera,
@@ -20,6 +20,7 @@ pub struct SceneState {
 
 impl SceneState {
     pub fn new(width: u32, height: u32) -> Self {
+        let noise = PerlinNoise3d::new();
         Self {
             camera: Camera {
                 eye: (0.0, 0.0, 15.0).into(),
@@ -30,7 +31,7 @@ impl SceneState {
                 znear: 0.1,
                 zfar: 100.0,
             },
-            terrain: Terrain::new(2.0, 5),
+            terrain: Terrain::new(2.0, 5, &noise),
         }
     }
 
