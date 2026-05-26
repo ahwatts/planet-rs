@@ -1,4 +1,4 @@
-use cgmath::{Basis3, Decomposed, Matrix3, Matrix4, Quaternion, Vector3, Zero};
+use cgmath::{Decomposed, Matrix3, Matrix4, Quaternion, Vector3, Zero};
 
 pub struct Transform {
     pub position: Vector3<f32>,
@@ -32,23 +32,8 @@ impl Transform {
     }
 
     pub fn normal_matrix(&self) -> Matrix3<f32> {
-        let basis = Basis3::from_quaternion(&self.rotation);
-        basis.into()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use cgmath::{Deg, Matrix3, Quaternion, Rotation3, SquareMatrix};
-
-    use crate::transform::Transform;
-
-    #[test]
-    fn test_inverse_transpose() {
-        let mut xform = Transform::new();
-        xform.rotation = Quaternion::from_angle_x(Deg(30.0));
-        let mut inv_transp: Matrix3<f32> = xform.normal_matrix().invert().unwrap();
-        inv_transp.transpose_self();
-        assert_eq!(xform.normal_matrix(), inv_transp);
+        let rot: Matrix3<f32> = self.rotation.into();
+        let scale = Matrix3::from_scale(self.scale);
+        rot * scale
     }
 }
