@@ -60,13 +60,18 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T,
                 .map(|v| v.rem_euclid(P - 1))
                 .unwrap_or_default(),
         );
-        let (x1, y1) = ((x0 + 1).rem_euclid(P - 1), (y0 + 1).rem_euclid(P - 1));
+        let (x1, y1) = (
+            (x0 + 1).rem_euclid(P - 1),
+            (y0 + 1).rem_euclid(P - 1)
+        );
+
+        let one = T::one();
 
         // pXY: Vectors from the point to the corners of its grid square.
         let p00 = vec2(xt, yt);
-        let p01 = vec2(xt, yt - T::one());
-        let p10 = vec2(xt - T::one(), yt);
-        let p11 = vec2(xt - T::one(), yt - T::one());
+        let p01 = vec2(xt, yt - one);
+        let p10 = vec2(xt - one, yt);
+        let p11 = vec2(xt - one, yt - one);
 
         // gXY: Gradient vectors at the corners of the grid square.
         let g00 = self.grads[self.hash(x0, y0)];
@@ -83,7 +88,7 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T,
         // Convert the point to interpolation parameters.
         let (u, v) = (fade(xt), fade(yt));
 
-        // lerp across x.
+        // vY: lerp across x.
         let v0 = lerp(v00, v10, u);
         let v1 = lerp(v01, v11, u);
 
@@ -173,8 +178,9 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T,
             (z0 + 1).rem_euclid(P - 1),
         );
 
-        // pXYZ: Vectors from the corners of its grid cube to the point.
         let one = T::one();
+
+        // pXYZ: Vectors from the corners of its grid cube to the point.
         let p000 = vec3(xt, yt, zt);
         let p001 = vec3(xt, yt, zt - one);
         let p010 = vec3(xt, yt - one, zt);
@@ -207,18 +213,18 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T,
         // Convert the point to interpolation parameters.
         let (u, v, w) = (fade(xt), fade(yt), fade(zt));
 
-        // vXY: lerp across z.
-        let v00 = lerp(v000, v001, w);
-        let v01 = lerp(v010, v011, w);
-        let v10 = lerp(v100, v101, w);
-        let v11 = lerp(v110, v111, w);
+        // vYZ: lerp across x.
+        let v00 = lerp(v000, v100, u);
+        let v01 = lerp(v001, v101, u);
+        let v10 = lerp(v010, v110, u);
+        let v11 = lerp(v011, v111, u);
 
-        // vX: lerp across y.
-        let v0 = lerp(v00, v01, v);
-        let v1 = lerp(v10, v11, v);
+        // vZ: lerp across y.
+        let v0 = lerp(v00, v10, v);
+        let v1 = lerp(v01, v11, v);
 
-        // lerp across x.
-        lerp(v0, v1, u)
+        // lerp across z.
+        lerp(v0, v1, w)
     }
 
     #[inline]

@@ -16,11 +16,18 @@ pub struct Terrain {
 
 impl Terrain {
     pub fn new(radius: f32, refinements: u32, noise: &PerlinNoise3d<f32>) -> Self {
-        let mut pne = icosphere(radius, refinements);
+        let mut pne = icosphere(1.0, refinements);
+        let noise_scale = 4.0;
 
         for pos in pne.positions.iter_mut() {
-            let n = noise.noise(pos.x, pos.y, pos.z);
-            *pos *= n / 8.0 + 1.0;
+            let new_pos = *pos * radius;
+            let noise_vec = *pos * noise_scale;
+            let n = noise.noise(
+                noise_vec.x + noise_scale,
+                noise_vec.y + noise_scale,
+                noise_vec.z + noise_scale
+            );
+            *pos = new_pos * (n / 4.0 + 1.0);
         }
         let normals = pne.compute_normals();
 

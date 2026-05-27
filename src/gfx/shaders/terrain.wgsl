@@ -5,7 +5,7 @@ struct CameraUniform {
 
 struct TransformUniform {
     model: mat4x4<f32>,
-    normal: mat3x3<f32>,
+    // normal: mat3x3<f32>,
 }
 
 @group(0) @binding(0)
@@ -31,14 +31,21 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 
     out.position = camera.proj * camera.view * model.model * vec4<f32>(in.position, 1.0);
     out.height = length(in.position);
-    out.normal = normalize(model.normal * in.normal);
+
+    let normal_matrix = mat3x3<f32>(model.model[0].xyz, model.model[1].xyz, model.model[2].xyz);
+    // out.normal = in.normal;
+    // out.normal = normalize(model.normal * in.normal);
+    out.normal = normalize(normal_matrix * in.normal);
 
     return out;
 }
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    var light_dir = normalize(vec3<f32>(1.0, 0.0, -1.0));
+    // This is the direction *to* the light source, the opposite of the
+    // direction the light is traveling in.
+    var light_dir = normalize(vec3<f32>(1.0, 1.0, 1.0));
+
     var color = vec3<f32>(0.0, 0.0, 0.0);
     if (in.height < 2.00) {
         color = vec3<f32>(0.8, 0.7, 0.4);
@@ -61,7 +68,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     //     }
     // }
 
-    var diffuse_color = color * dot(in.normal, -light_dir);
+    let diffuse_color = color * dot(in.normal, light_dir);
 
     // vec3 diffuse_color = vec3(0.0, 0.0, 0.0);
     // for (int i = 0; i < MAX_LIGHTS; ++i) {

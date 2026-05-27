@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use cgmath::Vector3;
+use tracing::debug;
 #[cfg(target_arch = "wasm32")]
 use winit::event_loop::{EventLoop, EventLoopProxy};
 use winit::{
@@ -23,15 +24,15 @@ impl SceneState {
         let noise = PerlinNoise3d::new();
         Self {
             camera: Camera {
-                eye: (0.0, 0.0, 15.0).into(),
+                eye: (0.0, 0.0, 7.0).into(),
                 target: (0.0, 0.0, 0.0).into(),
                 up: Vector3::unit_y(),
                 aspect: width as f32 / height as f32,
-                fovy: 20.0,
+                fovy: 45.0,
                 znear: 0.1,
                 zfar: 100.0,
             },
-            terrain: Terrain::new(2.0, 5, &noise),
+            terrain: Terrain::new(2.0, 6, &noise),
         }
     }
 
@@ -70,6 +71,7 @@ impl ApplicationState {
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
+        debug!("resizing to {}x{}", width, height);
         self.scene.resize(width, height);
         self.gfx.resize(width, height);
     }
