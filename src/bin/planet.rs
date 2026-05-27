@@ -1,3 +1,4 @@
+use planet_rs::application::Application;
 #[allow(unused)]
 use tracing_subscriber::{
     filter::{EnvFilter, LevelFilter},
@@ -5,8 +6,6 @@ use tracing_subscriber::{
     util::SubscriberInitExt,
 };
 use winit::event_loop::EventLoop;
-
-use planet_rs::application::Application;
 
 fn main() {
     #[cfg(target_arch = "wasm32")]
@@ -18,10 +17,9 @@ fn main() {
 
         let fmt_layer = tracing_subscriber::fmt::layer()
             .with_ansi(false) // Only partially supported across browsers
-            .without_time()   // std::time is not available in browsers, see note below
+            .without_time() // std::time is not available in browsers, see note below
             .with_writer(MakeWebConsoleWriter::new()); // write events to the console
-        let perf_layer = performance_layer()
-            .with_details_from_fields(Pretty::default());
+        let perf_layer = performance_layer().with_details_from_fields(Pretty::default());
         let filter = EnvFilter::new("debug,naga=warn");
 
         tracing_subscriber::registry()

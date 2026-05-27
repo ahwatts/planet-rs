@@ -10,7 +10,6 @@ use crate::transform::Transform;
 #[derive(Clone, Copy, Debug, NoUninit)]
 pub struct TransformUniformData {
     model: [[f32; 4]; 4],
-
     // normal: [[f32; 3]; 3],
 
     // normal_col1: [f32; 3],
@@ -19,14 +18,13 @@ pub struct TransformUniformData {
     // padding2: [u8; 4],
     // normal_col3: [f32; 3],
     // padding3: [u8; 4],
- }
+}
 
 impl TransformUniformData {
     pub fn new(xform: &Transform) -> Self {
         // let normal_matrix = xform.normal_matrix();
         Self {
             model: xform.model_matrix().into(),
-
             // normal: xform.normal_matrix().into(),
 
             // normal_col1: normal_matrix[0].into(),
@@ -71,11 +69,7 @@ impl TransformUniform {
     #[allow(unused)]
     pub fn update(&mut self, xform: &Transform, queue: &Queue) {
         self.data.update(xform);
-        queue.write_buffer(
-            &self.buffer,
-            0,
-            &bytemuck::cast_slice(&[self.data]),
-        );
+        queue.write_buffer(&self.buffer, 0, &bytemuck::cast_slice(&[self.data]));
     }
 
     pub fn buffer(&self) -> &Buffer {

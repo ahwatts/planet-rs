@@ -25,7 +25,7 @@ impl Terrain {
             let n = noise.noise(
                 noise_vec.x + noise_scale,
                 noise_vec.y + noise_scale,
-                noise_vec.z + noise_scale
+                noise_vec.z + noise_scale,
             );
             *pos = new_pos * (n / 4.0 + 1.0);
         }

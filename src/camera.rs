@@ -1,4 +1,4 @@
-use cgmath::{Deg, Matrix4, One, Point3, Vector3, Vector4, vec3};
+use cgmath::{Deg, Matrix4, Point3, Vector3, Vector4};
 
 #[rustfmt::skip]
 pub const OPENGL_TO_WGPU_MATRIX: Matrix4<f32> = Matrix4::from_cols(
@@ -24,8 +24,7 @@ impl Camera {
     }
 
     pub fn projection_matrix(&self) -> Matrix4<f32> {
-        // Matrix4::one()
-        OPENGL_TO_WGPU_MATRIX *
-            cgmath::perspective(Deg(self.fovy), self.aspect, self.znear, self.zfar)
+        OPENGL_TO_WGPU_MATRIX
+            * cgmath::perspective(Deg(self.fovy), self.aspect, self.znear, self.zfar)
     }
 }

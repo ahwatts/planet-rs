@@ -20,14 +20,24 @@ fn main() {
         }
         let noiseval2 = ((noiseval1 + 1.0) / 2.0).clamp(0.0, 1.0);
         let pixel = Luma([NumCast::from(noiseval2 * 255.0).unwrap_or_else(|| {
-            panic!("x = {} y = {} noiseval1 = {} noiseval2 = {}", x, y, noiseval1, noiseval2);
+            panic!(
+                "x = {} y = {} noiseval1 = {} noiseval2 = {}",
+                x, y, noiseval1, noiseval2
+            );
         })]);
         *p = pixel;
     }
 
     let mut writer = BufWriter::new(Cursor::new(Vec::new()));
-    image.write_to(&mut writer, image::ImageFormat::Png).expect("Unable to write image");
-    let out = writer.into_inner().map(|c| c.into_inner()).expect("Unable to extract memory buffer");
+    image
+        .write_to(&mut writer, image::ImageFormat::Png)
+        .expect("Unable to write image");
+    let out = writer
+        .into_inner()
+        .map(|c| c.into_inner())
+        .expect("Unable to extract memory buffer");
 
-    stdout().write_all(out.as_slice()).expect("Failed to write image to stdout");
+    stdout()
+        .write_all(out.as_slice())
+        .expect("Failed to write image to stdout");
 }

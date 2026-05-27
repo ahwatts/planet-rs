@@ -60,10 +60,7 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T,
                 .map(|v| v.rem_euclid(P - 1))
                 .unwrap_or_default(),
         );
-        let (x1, y1) = (
-            (x0 + 1).rem_euclid(P - 1),
-            (y0 + 1).rem_euclid(P - 1)
-        );
+        let (x1, y1) = ((x0 + 1).rem_euclid(P - 1), (y0 + 1).rem_euclid(P - 1));
 
         let one = T::one();
 
