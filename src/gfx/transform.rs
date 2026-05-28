@@ -48,9 +48,7 @@ impl TransformUniformData {
 }
 
 pub struct TransformUniform {
-    #[allow(unused)]
     data: TransformUniformData,
-    #[allow(unused)]
     buffer: Buffer,
 }
 
@@ -66,7 +64,6 @@ impl TransformUniform {
         Self { data, buffer }
     }
 
-    #[allow(unused)]
     pub fn update(&mut self, xform: &Transform, queue: &Queue) {
         self.data.update(xform);
         queue.write_buffer(&self.buffer, 0, &bytemuck::cast_slice(&[self.data]));

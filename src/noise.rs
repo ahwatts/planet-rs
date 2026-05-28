@@ -10,14 +10,12 @@ use rand::{
     seq::SliceRandom,
 };
 
-#[allow(unused)]
 pub struct PerlinNoise2d<T: BaseFloat + SampleUniform + FloatConst, const P: usize = 256> {
     perms_x: [u8; P],
     perms_y: [u8; P],
     grads: [Vector2<T>; P],
 }
 
-#[allow(unused)]
 impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T, P> {
     pub fn new() -> Self {
         let mut perms_x = [0; P];

@@ -1,7 +1,5 @@
 use std::{cmp::min, iter, sync::Arc};
 
-#[allow(unused)]
-use tracing::debug;
 use wgpu::{
     Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor,
     ExperimentalFeatures, Features, Instance, InstanceDescriptor, Limits, LoadOp, Operations,
@@ -35,7 +33,6 @@ pub struct System {
     terrain_renderer: TerrainRenderer,
 
     // Other app-specifc stuff (Uniforms)
-    #[allow(unused)]
     camera_uniform: CameraUniform,
 
     max_tex_dimension: u32,
@@ -221,7 +218,6 @@ impl System {
         Ok(())
     }
 
-    #[allow(unused)]
     pub fn window(&self) -> Arc<Window> {
         self.window.clone()
     }

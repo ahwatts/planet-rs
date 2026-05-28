@@ -1,5 +1,3 @@
-#![allow(unused)]
-
 use image::{DynamicImage, GenericImageView};
 use wgpu::{
     AddressMode, Device, Extent3d, FilterMode, MipmapFilterMode, Origin3d, Queue, Sampler,
@@ -9,7 +7,6 @@ use wgpu::{
 };
 
 pub struct Texture {
-    #[allow(unused)]
     pub texture: wgpu::Texture,
     pub view: TextureView,
     pub sampler: Sampler,

@@ -28,9 +28,7 @@ impl CameraUniformData {
 }
 
 pub struct CameraUniform {
-    #[allow(unused)]
     data: CameraUniformData,
-    #[allow(unused)]
     buffer: Buffer,
 }
 

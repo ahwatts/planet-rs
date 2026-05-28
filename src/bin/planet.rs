@@ -1,7 +1,6 @@
 use planet_rs::application::Application;
-#[allow(unused)]
 use tracing_subscriber::{
-    filter::{EnvFilter, LevelFilter},
+    filter::EnvFilter,
     layer::SubscriberExt,
     util::SubscriberInitExt,
 };

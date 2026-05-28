@@ -20,16 +20,13 @@ use crate::{
 };
 
 pub struct TerrainRenderer {
-    #[allow(unused)]
     pub shader: ShaderModule,
     pub vertices: Buffer,
     pub indices: Buffer,
     pub num_indices: u32,
     pub pipeline: RenderPipeline,
     pub camera_bind_group: BindGroup,
-    #[allow(dead_code)]
     pub xform: Transform,
-    #[allow(dead_code)]
     pub xform_uniform: TransformUniform,
     pub xform_bind_group: BindGroup,
 }
