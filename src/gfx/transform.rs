@@ -66,7 +66,7 @@ impl TransformUniform {
 
     pub fn update(&mut self, xform: &Transform, queue: &Queue) {
         self.data.update(xform);
-        queue.write_buffer(&self.buffer, 0, &bytemuck::cast_slice(&[self.data]));
+        queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&[self.data]));
     }
 
     pub fn buffer(&self) -> &Buffer {

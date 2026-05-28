@@ -35,7 +35,7 @@ impl Terrain {
             vertices: pne
                 .positions
                 .into_iter()
-                .zip(normals.into_iter())
+                .zip(normals)
                 .map(|(position, normal)| TerrainVertex { position, normal })
                 .collect(),
             indices: pne.elements.iter().map(|&e| e as u32).collect(),

@@ -41,29 +41,20 @@ impl<F: BaseFloat> PositionsAndElements<F> {
             let p2 = &self.positions[*e2];
             let p3 = &self.positions[*e3];
 
-            let e12: usize = edge_map
-                .entry((*e1, *e2))
-                .or_insert_with(|| {
-                    rv.positions.push((p1 + p2) * F::from(0.5).unwrap());
-                    rv.positions.len() - 1
-                })
-                .clone();
+            let e12: usize = *edge_map.entry((*e1, *e2)).or_insert_with(|| {
+                rv.positions.push((p1 + p2) * F::from(0.5).unwrap());
+                rv.positions.len() - 1
+            });
 
-            let e23: usize = edge_map
-                .entry((*e2, *e3))
-                .or_insert_with(|| {
-                    rv.positions.push((p2 + p3) * F::from(0.5).unwrap());
-                    rv.positions.len() - 1
-                })
-                .clone();
+            let e23: usize = *edge_map.entry((*e2, *e3)).or_insert_with(|| {
+                rv.positions.push((p2 + p3) * F::from(0.5).unwrap());
+                rv.positions.len() - 1
+            });
 
-            let e13: usize = edge_map
-                .entry((*e1, *e3))
-                .or_insert_with(|| {
-                    rv.positions.push((p1 + p3) * F::from(0.5).unwrap());
-                    rv.positions.len() - 1
-                })
-                .clone();
+            let e13: usize = *edge_map.entry((*e1, *e3)).or_insert_with(|| {
+                rv.positions.push((p1 + p3) * F::from(0.5).unwrap());
+                rv.positions.len() - 1
+            });
 
             rv.elements.push(*e1);
             rv.elements.push(e12);
@@ -107,7 +98,7 @@ impl<F: BaseFloat> PositionsAndElements<F> {
         let mut normals = vec![Vector3::zero(); self.positions.len()];
         for (vid, n) in normals.iter_mut().enumerate() {
             for tid in adj_map.get(&vid).unwrap() {
-                let vid1 = self.elements[tid + 0];
+                let vid1 = self.elements[*tid];
                 let vid2 = self.elements[tid + 1];
                 let vid3 = self.elements[tid + 2];
                 let v1 = &self.positions[vid1];
@@ -146,7 +137,7 @@ pub fn icosahedron<F: BaseFloat>() -> PositionsAndElements<F> {
     PositionsAndElements {
         positions: Vec::from_iter(
             ICOSAHEDRON_VERTICES
-                .into_iter()
+                .iter()
                 .map(|v| v.map(|n| NumCast::from(n).unwrap_or(F::zero()))),
         ),
         elements: Vec::from(ICOSAHEDRON_ELEMS),

@@ -1,9 +1,5 @@
 use planet_rs::application::Application;
-use tracing_subscriber::{
-    filter::EnvFilter,
-    layer::SubscriberExt,
-    util::SubscriberInitExt,
-};
+use tracing_subscriber::{filter::EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 use winit::event_loop::EventLoop;
 
 fn main() {

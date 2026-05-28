@@ -16,6 +16,12 @@ pub struct PerlinNoise2d<T: BaseFloat + SampleUniform + FloatConst, const P: usi
     grads: [Vector2<T>; P],
 }
 
+impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> Default for PerlinNoise2d<T, P> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T, P> {
     pub fn new() -> Self {
         let mut perms_x = [0; P];
@@ -30,20 +36,18 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T,
         perms_x.shuffle(&mut rng);
         perms_y.shuffle(&mut rng);
 
-        let theta_gen = Uniform::<T>::new(&T::zero(), T::from(2.0).unwrap() * T::PI()).unwrap();
+        let theta_gen = Uniform::<T>::new(T::zero(), T::from(2.0).unwrap() * T::PI()).unwrap();
         let zipper = iter::zip(grads.iter_mut(), theta_gen.sample_iter(&mut rng));
         for (v, theta) in zipper {
             v.x = theta.cos();
             v.y = theta.sin();
         }
 
-        let rv = Self {
+        Self {
             perms_x,
             perms_y,
             grads,
-        };
-
-        rv
+        }
     }
 
     pub fn noise(&self, x: T, y: T) -> T {
@@ -104,6 +108,12 @@ pub struct PerlinNoise3d<T: BaseFloat + SampleUniform + FloatConst, const P: usi
     grads: [Vector3<T>; P],
 }
 
+impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> Default for PerlinNoise3d<T, P> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T, P> {
     pub fn new() -> Self {
         let mut perms_x = [0; P];
@@ -142,14 +152,12 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T,
             v.z = cos_phi;
         }
 
-        let rv = Self {
+        Self {
             perms_x,
             perms_y,
             perms_z,
             grads,
-        };
-
-        rv
+        }
     }
 
     pub fn noise(&self, x: T, y: T, z: T) -> T {

@@ -77,6 +77,7 @@ impl ApplicationState {
     }
 
     pub fn handle_key(&self, event_loop: &ActiveEventLoop, code: KeyCode, is_pressed: bool) {
+        #[allow(clippy::single_match)]
         match (code, is_pressed) {
             (KeyCode::Escape, true) => event_loop.exit(),
             _ => {}
@@ -103,6 +104,7 @@ pub struct Application {
 }
 
 impl Application {
+    #[allow(clippy::new_without_default)]
     pub fn new(#[cfg(target_arch = "wasm32")] event_loop: &EventLoop<ApplicationState>) -> Self {
         Self {
             state: None,

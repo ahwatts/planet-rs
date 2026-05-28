@@ -15,7 +15,7 @@ fn main() {
         let x = (((i as f32) / (width as f32)) - 0.5) * 16.0;
         let y = (((j as f32) / (height as f32)) - 0.5) * 16.0;
         let noiseval1 = n.noise(x, y, 0.0);
-        if noiseval1 < -1.0 || noiseval1 >= 1.0 {
+        if !(-1.0..1.0).contains(&noiseval1) {
             eprintln!("x = {} y = {} noiseval1 = {}", x, y, noiseval1);
         }
         let noiseval2 = ((noiseval1 + 1.0) / 2.0).clamp(0.0, 1.0);
