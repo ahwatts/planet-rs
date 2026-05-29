@@ -138,6 +138,7 @@ impl System {
 
     pub fn update(&mut self, scene: &SceneState) {
         self.camera_uniform.update(scene.camera(), &self.queue);
+        self.terrain_renderer.update(scene, &self.queue);
     }
 
     pub fn render(&mut self) -> anyhow::Result<()> {

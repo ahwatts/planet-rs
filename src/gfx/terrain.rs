@@ -6,7 +6,7 @@ use wgpu::{
     BindGroupLayoutEntry, BlendState, Buffer, BufferAddress, BufferUsages, ColorTargetState,
     ColorWrites, DepthBiasState, DepthStencilState, Device, FragmentState, FrontFace, IndexFormat,
     MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode,
-    PrimitiveState, PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor,
+    PrimitiveState, PrimitiveTopology, Queue, RenderPass, RenderPipeline, RenderPipelineDescriptor,
     ShaderModule, ShaderModuleDescriptor, ShaderSource, ShaderStages, StencilState,
     SurfaceConfiguration, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
     VertexStepMode,
@@ -14,6 +14,7 @@ use wgpu::{
 };
 
 use crate::{
+    application::SceneState,
     gfx::{self, CameraUniform, transform::TransformUniform},
     terrain::Terrain,
     transform::Transform,
@@ -26,7 +27,6 @@ pub struct TerrainRenderer {
     pub num_indices: u32,
     pub pipeline: RenderPipeline,
     pub camera_bind_group: BindGroup,
-    pub xform: Transform,
     pub xform_uniform: TransformUniform,
     pub xform_bind_group: BindGroup,
 }
@@ -47,8 +47,7 @@ impl TerrainRenderer {
             })
             .collect();
 
-        let xform = Transform::default();
-        let xform_uniform = TransformUniform::new(device, &xform);
+        let xform_uniform = TransformUniform::new(device, &Transform::default());
 
         let vertices = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Terrain vertex buffer"),
@@ -173,10 +172,13 @@ impl TerrainRenderer {
             num_indices: geometry.indices().len() as u32,
             pipeline,
             camera_bind_group,
-            xform,
             xform_uniform,
             xform_bind_group,
         }
+    }
+
+    pub fn update(&mut self, scene: &SceneState, queue: &Queue) {
+        self.xform_uniform.update(scene.planet_xform(), queue);
     }
 
     pub fn render(&self, render_pass: &mut RenderPass) {

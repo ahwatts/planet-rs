@@ -1,38 +1,37 @@
-use cgmath::{Decomposed, Matrix3, Matrix4, Quaternion, Vector3, Zero};
+use cgmath::{Matrix3, Matrix4, Quaternion, Vector3, Zero};
 
 pub struct Transform {
     pub position: Vector3<f32>,
-    pub rotation: Quaternion<f32>,
+    pub orientation: Quaternion<f32>,
     pub scale: f32,
 }
 
 impl Default for Transform {
     fn default() -> Self {
-        Self {
-            position: Vector3::zero(),
-            rotation: Quaternion::new(1.0, 0.0, 0.0, 0.0),
-            scale: 1.0,
-        }
+        Self::new()
     }
 }
 
 impl Transform {
     pub fn new() -> Self {
-        Default::default()
+        Self {
+            position: Vector3::zero(),
+            orientation: Quaternion::new(1.0, 0.0, 0.0, 0.0),
+            scale: 1.0,
+        }
     }
 
     pub fn model_matrix(&self) -> Matrix4<f32> {
-        let dec = Decomposed {
-            disp: self.position,
-            rot: self.rotation,
-            scale: self.scale,
-        };
-        dec.into()
+        let mut xform = Matrix4::from_scale(self.scale);
+        xform = Matrix4::from(self.orientation) * xform;
+        xform = Matrix4::from_translation(self.position) * xform;
+        xform
     }
 
     pub fn normal_matrix(&self) -> Matrix3<f32> {
-        let rot: Matrix3<f32> = self.rotation.into();
-        let scale = Matrix3::from_scale(self.scale);
-        rot * scale
+        // Ignoring the scale, since normals are, well, normalized, and the
+        // inverse transpose of just the rotation is a no-op, so we're left with
+        // just this.
+        Matrix3::from(self.orientation)
     }
 }

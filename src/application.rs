@@ -1,7 +1,11 @@
 use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
 
-use cgmath::Vector3;
+use cgmath::{Deg, InnerSpace, Quaternion, Rotation3, Vector3};
 use tracing::debug;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
 #[cfg(target_arch = "wasm32")]
 use winit::event_loop::{EventLoop, EventLoopProxy};
 use winit::{
@@ -12,11 +16,15 @@ use winit::{
     window::Window,
 };
 
-use crate::{camera::Camera, gfx::System, noise::PerlinNoise3d, terrain::Terrain};
+use crate::{
+    camera::Camera, gfx::System, noise::PerlinNoise3d, terrain::Terrain, transform::Transform,
+};
 
 pub struct SceneState {
     camera: Camera,
     terrain: Terrain,
+    planet_xform: Transform,
+    last_frame: Instant,
 }
 
 impl SceneState {
@@ -33,6 +41,8 @@ impl SceneState {
                 zfar: 100.0,
             },
             terrain: Terrain::new(2.0, 6, &noise),
+            planet_xform: Transform::new(),
+            last_frame: Instant::now(),
         }
     }
 
@@ -41,11 +51,16 @@ impl SceneState {
     }
 
     pub fn update(&mut self) {
-        // todo
+        let now = Instant::now();
+        let elapsed = (now - self.last_frame).as_secs_f32();
+        self.last_frame = now;
+
+        let drot = Quaternion::from_axis_angle((0.0, 1.0, 0.0).into(), Deg(elapsed * 45.0));
+        self.planet_xform.orientation = (drot * self.planet_xform.orientation).normalize();
     }
 
-    pub fn prepare_render(&self, _gfx: &mut System) {
-        // todo
+    pub fn prepare_render(&self, gfx: &mut System) {
+        gfx.update(&self);
     }
 
     pub fn camera(&self) -> &Camera {
@@ -54,6 +69,10 @@ impl SceneState {
 
     pub fn terrain(&self) -> &Terrain {
         &self.terrain
+    }
+
+    pub fn planet_xform(&self) -> &Transform {
+        &self.planet_xform
     }
 }
 
