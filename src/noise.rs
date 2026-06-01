@@ -47,12 +47,13 @@ impl<T: BaseFloat, F: NoiseFunction<T>> NoiseFunction<T> for Turbulence<T, F> {
     fn noise3d(&self, mut x: T, mut y: T, mut z: T) -> T {
         let mut accum = T::zero();
         let mut weight = T::one();
+        let two = T::from(2.0).unwrap();
         for _ in 0..self.depth {
             accum += weight * self.base.noise3d(x, y, z);
-            weight *= T::from(0.5).unwrap();
-            x *= T::from(2.0).unwrap();
-            y *= T::from(2.0).unwrap();
-            z *= T::from(2.0).unwrap();
+            weight /= two;
+            x *= two;
+            y *= two;
+            z *= two;
         }
         accum
     }
@@ -109,18 +110,6 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise<T, P
             phi.1 = phi.0.acos().sin();
         }
 
-        // let grads_zipper = grads
-        //     .iter_mut()
-        //     .zip(theta_gen.sample_iter(&mut rng))
-        //     .zip(cos_phi_gen.sample_iter(&mut rng2));
-
-        // for ((v, theta), cos_phi) in grads_zipper {
-        //     let phi = cos_phi.acos();
-        //     v.x = phi.sin() * theta.cos();
-        //     v.y = phi.sin() * theta.sin();
-        //     v.z = cos_phi;
-        // }
-
         Self {
             perms_x,
             perms_y,
@@ -136,11 +125,11 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise<T, P
         let (xt, yt) = (x - xf, y - yf);
 
         let (x0, y0) = (
-            xf.to_usize()
-                .map(|v| v.rem_euclid(P - 1))
+            xf.to_isize()
+                .map(|v| v.rem_euclid(P as isize - 1) as usize)
                 .unwrap_or_default(),
-            yf.to_usize()
-                .map(|v| v.rem_euclid(P - 1))
+            yf.to_isize()
+                .map(|v| v.rem_euclid(P as isize - 1) as usize)
                 .unwrap_or_default(),
         );
         let (x1, y1) = ((x0 + 1).rem_euclid(P - 1), (y0 + 1).rem_euclid(P - 1));
@@ -188,14 +177,14 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise<T, P
         let (xt, yt, zt) = (x - xf, y - yf, z - zf);
 
         let (x0, y0, z0) = (
-            xf.to_usize()
-                .map(|v| v.rem_euclid(P - 1))
+            xf.to_isize()
+                .map(|v| v.rem_euclid(P as isize - 1) as usize)
                 .unwrap_or_default(),
-            yf.to_usize()
-                .map(|v| v.rem_euclid(P - 1))
+            yf.to_isize()
+                .map(|v| v.rem_euclid(P as isize - 1) as usize)
                 .unwrap_or_default(),
-            zf.to_usize()
-                .map(|v| v.rem_euclid(P - 1))
+            zf.to_isize()
+                .map(|v| v.rem_euclid(P as isize - 1) as usize)
                 .unwrap_or_default(),
         );
         let (x1, y1, z1) = (

@@ -9,13 +9,13 @@ fn main() {
     let height = 1000;
     let mut image = GrayImage::new(width, height);
 
-    let n = Turbulence::new(PerlinNoise::<f32>::new(), 4);
+    let n = Turbulence::new(PerlinNoise::<_, 256>::new(), 3);
 
     for (i, j, p) in image.enumerate_pixels_mut() {
         // j = height - j;
         let x = (((i as f32) / (width as f32)) - 0.5) * 16.0;
         let y = (((j as f32) / (height as f32)) - 0.5) * 16.0;
-        let noiseval1 = n.noise2d(x, y);
+        let noiseval1 = n.noise3d(x, y, -1.3);
         if !(-1.0..1.0).contains(&noiseval1) {
             eprintln!("x = {} y = {} noiseval1 = {}", x, y, noiseval1);
         }
