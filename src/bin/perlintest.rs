@@ -2,19 +2,20 @@ use std::io::{BufWriter, Cursor, Write, stdout};
 
 use cgmath::num_traits::NumCast;
 use image::{GrayImage, Luma};
-use planet_rs::noise::PerlinNoise3d;
+use planet_rs::noise::{NoiseFunction, PerlinNoise, Turbulence};
 
 fn main() {
     let width = 1000;
     let height = 1000;
     let mut image = GrayImage::new(width, height);
-    let n = PerlinNoise3d::<f32>::new();
+
+    let n = Turbulence::new(PerlinNoise::<f32>::new(), 4);
 
     for (i, j, p) in image.enumerate_pixels_mut() {
         // j = height - j;
         let x = (((i as f32) / (width as f32)) - 0.5) * 16.0;
         let y = (((j as f32) / (height as f32)) - 0.5) * 16.0;
-        let noiseval1 = n.noise(x, y, 0.0);
+        let noiseval1 = n.noise2d(x, y);
         if !(-1.0..1.0).contains(&noiseval1) {
             eprintln!("x = {} y = {} noiseval1 = {}", x, y, noiseval1);
         }

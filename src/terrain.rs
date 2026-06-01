@@ -1,6 +1,6 @@
 use cgmath::Vector3;
 
-use crate::{models::icosphere, noise::PerlinNoise3d};
+use crate::{models::icosphere, noise::NoiseFunction};
 
 #[derive(Clone, Debug)]
 pub struct TerrainVertex {
@@ -15,14 +15,14 @@ pub struct Terrain {
 }
 
 impl Terrain {
-    pub fn new(radius: f32, refinements: u32, noise: &PerlinNoise3d<f32>) -> Self {
+    pub fn new<F: NoiseFunction<f32>>(radius: f32, refinements: u32, noise: &F) -> Self {
         let mut pne = icosphere(1.0, refinements);
         let noise_scale = 4.0;
 
         for pos in pne.positions.iter_mut() {
             let new_pos = *pos * radius;
             let noise_vec = *pos * noise_scale;
-            let n = noise.noise(
+            let n = noise.noise3d(
                 noise_vec.x + noise_scale,
                 noise_vec.y + noise_scale,
                 noise_vec.z + noise_scale,

@@ -1,7 +1,7 @@
-use std::iter;
+use std::marker::PhantomData;
 
 use cgmath::{
-    BaseFloat, InnerSpace, Vector2, Vector3, Zero,
+    BaseFloat, InnerSpace,
     num_traits::{FloatConst, Num, NumCast},
     vec2, vec3,
 };
@@ -10,47 +10,128 @@ use rand::{
     seq::SliceRandom,
 };
 
-pub struct PerlinNoise2d<T: BaseFloat + SampleUniform + FloatConst, const P: usize = 256> {
-    perms_x: [u8; P],
-    perms_y: [u8; P],
-    grads: [Vector2<T>; P],
+pub trait NoiseFunction<T: BaseFloat> {
+    fn noise2d(&self, x: T, y: T) -> T;
+    fn noise3d(&self, x: T, y: T, z: T) -> T;
 }
 
-impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> Default for PerlinNoise2d<T, P> {
+pub struct Turbulence<T: BaseFloat, F: NoiseFunction<T>> {
+    base: F,
+    pub depth: i32,
+    _t: PhantomData<T>,
+}
+
+impl<T: BaseFloat, F: NoiseFunction<T>> Turbulence<T, F> {
+    pub fn new(base: F, depth: i32) -> Self {
+        Self {
+            base,
+            depth,
+            _t: PhantomData,
+        }
+    }
+}
+
+impl<T: BaseFloat, F: NoiseFunction<T>> NoiseFunction<T> for Turbulence<T, F> {
+    fn noise2d(&self, mut x: T, mut y: T) -> T {
+        let mut accum = T::zero();
+        let mut weight = T::one();
+        for _ in 0..self.depth {
+            accum += weight * self.base.noise2d(x, y);
+            weight *= T::from(0.5).unwrap();
+            x *= T::from(2.0).unwrap();
+            y *= T::from(2.0).unwrap();
+        }
+        accum
+    }
+
+    fn noise3d(&self, mut x: T, mut y: T, mut z: T) -> T {
+        let mut accum = T::zero();
+        let mut weight = T::one();
+        for _ in 0..self.depth {
+            accum += weight * self.base.noise3d(x, y, z);
+            weight *= T::from(0.5).unwrap();
+            x *= T::from(2.0).unwrap();
+            y *= T::from(2.0).unwrap();
+            z *= T::from(2.0).unwrap();
+        }
+        accum
+    }
+}
+
+pub struct PerlinNoise<T: BaseFloat + SampleUniform + FloatConst, const P: usize = 256> {
+    perms_x: [u8; P],
+    perms_y: [u8; P],
+    perms_z: [u8; P],
+    thetas: [(T, T); P],
+    phis: [(T, T); P],
+    // grads: [Vector3<T>; P],
+}
+
+impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> Default for PerlinNoise<T, P> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T, P> {
+impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise<T, P> {
     pub fn new() -> Self {
         let mut perms_x = [0; P];
         let mut perms_y = [0; P];
-        let mut grads = [Vector2::zero(); P];
+        let mut perms_z = [0; P];
+        let mut thetas = [(T::zero(), T::zero()); P];
+        let mut phis = [(T::zero(), T::zero()); P];
+        // let mut grads = [Vector3::zero(); P];
         let mut rng = rand::rng();
+        // let mut rng2 = rand::rng();
 
-        for (i, (vx, vy)) in iter::zip(perms_x.iter_mut(), perms_y.iter_mut()).enumerate() {
+        let perms_zipper = perms_x
+            .iter_mut()
+            .zip(perms_y.iter_mut())
+            .zip(perms_z.iter_mut())
+            .enumerate();
+        for (i, ((vx, vy), vz)) in perms_zipper {
             *vx = i as u8;
             *vy = i as u8;
+            *vz = i as u8;
         }
         perms_x.shuffle(&mut rng);
         perms_y.shuffle(&mut rng);
+        perms_z.shuffle(&mut rng);
 
-        let theta_gen = Uniform::<T>::new(T::zero(), T::from(2.0).unwrap() * T::PI()).unwrap();
-        let zipper = iter::zip(grads.iter_mut(), theta_gen.sample_iter(&mut rng));
-        for (v, theta) in zipper {
-            v.x = theta.cos();
-            v.y = theta.sin();
+        let theta_gen = Uniform::new(T::zero(), T::from(2.0).unwrap() * T::PI()).unwrap();
+        let cos_phi_gen = Uniform::new(-T::one(), T::one()).unwrap();
+
+        for (theta, phi) in thetas.iter_mut().zip(phis.iter_mut()) {
+            let theta_ = theta_gen.sample(&mut rng);
+            theta.0 = theta_.cos();
+            theta.1 = theta_.sin();
+            phi.0 = cos_phi_gen.sample(&mut rng);
+            phi.1 = phi.0.acos().sin();
         }
+
+        // let grads_zipper = grads
+        //     .iter_mut()
+        //     .zip(theta_gen.sample_iter(&mut rng))
+        //     .zip(cos_phi_gen.sample_iter(&mut rng2));
+
+        // for ((v, theta), cos_phi) in grads_zipper {
+        //     let phi = cos_phi.acos();
+        //     v.x = phi.sin() * theta.cos();
+        //     v.y = phi.sin() * theta.sin();
+        //     v.z = cos_phi;
+        // }
 
         Self {
             perms_x,
             perms_y,
-            grads,
+            perms_z,
+            thetas,
+            phis,
+            // grads,
         }
     }
 
-    pub fn noise(&self, x: T, y: T) -> T {
+    pub fn noise2d(&self, x: T, y: T) -> T {
         let (xf, yf) = (x.floor(), y.floor());
         let (xt, yt) = (x - xf, y - yf);
 
@@ -72,11 +153,18 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T,
         let p10 = vec2(xt - one, yt);
         let p11 = vec2(xt - one, yt - one);
 
+        // thetaXY: (cos sin) of the azimuthal angle for the gradient vector at
+        // the corners of the grid square.
+        let theta00 = self.thetas[self.hash2d(x0, y0)];
+        let theta01 = self.thetas[self.hash2d(x0, y1)];
+        let theta10 = self.thetas[self.hash2d(x1, y0)];
+        let theta11 = self.thetas[self.hash2d(x1, y1)];
+
         // gXY: Gradient vectors at the corners of the grid square.
-        let g00 = self.grads[self.hash(x0, y0)];
-        let g01 = self.grads[self.hash(x0, y1)];
-        let g10 = self.grads[self.hash(x1, y0)];
-        let g11 = self.grads[self.hash(x1, y1)];
+        let g00 = vec2(theta00.0, theta00.1);
+        let g01 = vec2(theta01.0, theta01.1);
+        let g10 = vec2(theta10.0, theta10.1);
+        let g11 = vec2(theta11.0, theta11.1);
 
         // vXY: pXY dot gXY.
         let v00 = p00.dot(g00);
@@ -95,72 +183,7 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise2d<T,
         lerp(v0, v1, v)
     }
 
-    #[inline]
-    fn hash(&self, i: usize, j: usize) -> usize {
-        (self.perms_x[i] ^ self.perms_y[j]) as usize
-    }
-}
-
-pub struct PerlinNoise3d<T: BaseFloat + SampleUniform + FloatConst, const P: usize = 256> {
-    perms_x: [u8; P],
-    perms_y: [u8; P],
-    perms_z: [u8; P],
-    grads: [Vector3<T>; P],
-}
-
-impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> Default for PerlinNoise3d<T, P> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T, P> {
-    pub fn new() -> Self {
-        let mut perms_x = [0; P];
-        let mut perms_y = [0; P];
-        let mut perms_z = [0; P];
-        let mut grads = [Vector3::zero(); P];
-        let mut rng = rand::rng();
-
-        let perms_zipper = perms_x
-            .iter_mut()
-            .zip(perms_y.iter_mut())
-            .zip(perms_z.iter_mut())
-            .enumerate();
-        for (i, ((vx, vy), vz)) in perms_zipper {
-            *vx = i as u8;
-            *vy = i as u8;
-            *vz = i as u8;
-        }
-        perms_x.shuffle(&mut rng);
-        perms_y.shuffle(&mut rng);
-        perms_z.shuffle(&mut rng);
-
-        let theta_gen = Uniform::new(T::zero(), T::from(2.0).unwrap() * T::PI()).unwrap();
-        let cos_phi_gen = Uniform::new(-T::one(), T::one()).unwrap();
-        let mut rng2 = rand::rng();
-
-        let grads_zipper = grads
-            .iter_mut()
-            .zip(theta_gen.sample_iter(&mut rng))
-            .zip(cos_phi_gen.sample_iter(&mut rng2));
-
-        for ((v, theta), cos_phi) in grads_zipper {
-            let phi = cos_phi.acos();
-            v.x = phi.sin() * theta.cos();
-            v.y = phi.sin() * theta.sin();
-            v.z = cos_phi;
-        }
-
-        Self {
-            perms_x,
-            perms_y,
-            perms_z,
-            grads,
-        }
-    }
-
-    pub fn noise(&self, x: T, y: T, z: T) -> T {
+    pub fn noise3d(&self, x: T, y: T, z: T) -> T {
         let (xf, yf, zf) = (x.floor(), y.floor(), z.floor());
         let (xt, yt, zt) = (x - xf, y - yf, z - zf);
 
@@ -193,15 +216,37 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T,
         let p110 = vec3(xt - one, yt - one, zt);
         let p111 = vec3(xt - one, yt - one, zt - one);
 
+        // thetaXYZ: (cos, sin) of the azimuthal angle for the gradient vector
+        // at the corners of the grid cube.
+        let theta000 = self.thetas[self.hash3d(x0, y0, z0)];
+        let theta001 = self.thetas[self.hash3d(x0, y0, z1)];
+        let theta010 = self.thetas[self.hash3d(x0, y1, z0)];
+        let theta011 = self.thetas[self.hash3d(x0, y1, z1)];
+        let theta100 = self.thetas[self.hash3d(x1, y0, z0)];
+        let theta101 = self.thetas[self.hash3d(x1, y0, z1)];
+        let theta110 = self.thetas[self.hash3d(x1, y1, z0)];
+        let theta111 = self.thetas[self.hash3d(x1, y1, z1)];
+
+        // phiXYZ: (cos, sin) of the latitudinal angle for the gradient vector
+        // at the corners of the grid cube.
+        let phi000 = self.phis[self.hash3d(x0, y0, z0)];
+        let phi001 = self.phis[self.hash3d(x0, y0, z1)];
+        let phi010 = self.phis[self.hash3d(x0, y1, z0)];
+        let phi011 = self.phis[self.hash3d(x0, y1, z1)];
+        let phi100 = self.phis[self.hash3d(x1, y0, z0)];
+        let phi101 = self.phis[self.hash3d(x1, y0, z1)];
+        let phi110 = self.phis[self.hash3d(x1, y1, z0)];
+        let phi111 = self.phis[self.hash3d(x1, y1, z1)];
+
         // gXYZ: Gradient vectors at the corners of the grid cube.
-        let g000 = self.grads[self.hash(x0, y0, z0)];
-        let g001 = self.grads[self.hash(x0, y0, z1)];
-        let g010 = self.grads[self.hash(x0, y1, z0)];
-        let g011 = self.grads[self.hash(x0, y1, z1)];
-        let g100 = self.grads[self.hash(x1, y0, z0)];
-        let g101 = self.grads[self.hash(x1, y0, z1)];
-        let g110 = self.grads[self.hash(x1, y1, z0)];
-        let g111 = self.grads[self.hash(x1, y1, z1)];
+        let g000 = vec3(phi000.1 * theta000.0, phi000.1 * theta000.1, phi000.0);
+        let g001 = vec3(phi001.1 * theta001.0, phi001.1 * theta001.1, phi001.0);
+        let g010 = vec3(phi010.1 * theta010.0, phi010.1 * theta010.1, phi010.0);
+        let g011 = vec3(phi011.1 * theta011.0, phi011.1 * theta011.1, phi011.0);
+        let g100 = vec3(phi100.1 * theta100.0, phi100.1 * theta100.1, phi100.0);
+        let g101 = vec3(phi101.1 * theta101.0, phi101.1 * theta101.1, phi101.0);
+        let g110 = vec3(phi110.1 * theta110.0, phi110.1 * theta110.1, phi110.0);
+        let g111 = vec3(phi111.1 * theta111.0, phi111.1 * theta111.1, phi111.0);
 
         // vXYZ: pXYZ dot gXYZ.
         let v000 = p000.dot(g000);
@@ -231,8 +276,25 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise3d<T,
     }
 
     #[inline]
-    fn hash(&self, i: usize, j: usize, k: usize) -> usize {
+    fn hash2d(&self, i: usize, j: usize) -> usize {
+        (self.perms_x[i] ^ self.perms_y[j]) as usize
+    }
+
+    #[inline]
+    fn hash3d(&self, i: usize, j: usize, k: usize) -> usize {
         (self.perms_x[i] ^ self.perms_y[j] ^ self.perms_z[k]) as usize
+    }
+}
+
+impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> NoiseFunction<T>
+    for PerlinNoise<T, P>
+{
+    fn noise2d(&self, x: T, y: T) -> T {
+        PerlinNoise::noise2d(self, x, y)
+    }
+
+    fn noise3d(&self, x: T, y: T, z: T) -> T {
+        PerlinNoise::noise3d(self, x, y, z)
     }
 }
 
