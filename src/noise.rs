@@ -65,7 +65,6 @@ pub struct PerlinNoise<T: BaseFloat + SampleUniform + FloatConst, const P: usize
     perms_z: [u8; P],
     thetas: [(T, T); P],
     phis: [(T, T); P],
-    // grads: [Vector3<T>; P],
 }
 
 impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> Default for PerlinNoise<T, P> {
@@ -116,7 +115,6 @@ impl<T: BaseFloat + SampleUniform + FloatConst, const P: usize> PerlinNoise<T, P
             perms_z,
             thetas,
             phis,
-            // grads,
         }
     }
 

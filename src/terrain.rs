@@ -17,8 +17,6 @@ pub struct Terrain {
 impl Terrain {
     pub fn new<F: NoiseFunction<f32>>(radius: f32, refinements: u32, noise: &F) -> Self {
         let mut pne = icosphere(radius, refinements);
-        // let noise_scale = 4.0;
-
         for pos in pne.positions.iter_mut() {
             *pos *= noise.noise3d(pos.x, pos.y, pos.z) / 4.0 + 1.0;
         }
