@@ -10,7 +10,7 @@ use web_time::Instant;
 use winit::event_loop::{EventLoop, EventLoopProxy};
 use winit::{
     application::ApplicationHandler,
-    event::{KeyEvent, WindowEvent},
+    event::{ElementState, KeyEvent, WindowEvent},
     event_loop::ActiveEventLoop,
     keyboard::{KeyCode, PhysicalKey},
     window::Window,
@@ -29,6 +29,7 @@ pub struct SceneState {
     terrain: Terrain,
     planet_xform: Transform,
     last_frame: Instant,
+    rotating: bool,
 }
 
 impl SceneState {
@@ -47,6 +48,7 @@ impl SceneState {
             terrain: Terrain::new(2.0, 6, &noise),
             planet_xform: Transform::new(),
             last_frame: Instant::now(),
+            rotating: true,
         }
     }
 
@@ -59,12 +61,22 @@ impl SceneState {
         let elapsed = (now - self.last_frame).as_secs_f32();
         self.last_frame = now;
 
-        let drot = Quaternion::from_axis_angle((0.0, 1.0, 0.0).into(), Deg(elapsed * 45.0));
-        self.planet_xform.orientation = (drot * self.planet_xform.orientation).normalize();
+        if self.rotating {
+            let drot = Quaternion::from_axis_angle(Vector3::unit_y(), Deg(elapsed * 30.0));
+            self.planet_xform.orientation = (drot * self.planet_xform.orientation).normalize();
+        }
     }
 
-    pub fn prepare_render(&self, gfx: &mut System) {
-        gfx.update(&self);
+    pub fn toggle_rotation(&mut self) {
+        self.rotating = !self.rotating;
+    }
+
+    pub fn move_camera_azimuth(&mut self, dir: i8) {
+        self.camera.rotate(Deg(dir as f32), Deg(0.0));
+    }
+
+    pub fn move_camera_latitude(&mut self, dir: i8) {
+        self.camera.rotate(Deg(0.0), Deg(dir as f32));
     }
 
     pub fn camera(&self) -> &Camera {
@@ -99,10 +111,28 @@ impl ApplicationState {
         self.gfx.resize(width, height);
     }
 
-    pub fn handle_key(&self, event_loop: &ActiveEventLoop, code: KeyCode, is_pressed: bool) {
-        #[allow(clippy::single_match)]
+    pub fn handle_event(&mut self, event: WindowEvent) {
+        match event {
+            WindowEvent::KeyboardInput {
+                event:
+                    KeyEvent {
+                        physical_key: PhysicalKey::Code(code),
+                        state,
+                        ..
+                    },
+                ..
+            } => self.handle_key(code, state.is_pressed()),
+            _ => {}
+        }
+    }
+
+    pub fn handle_key(&mut self, code: KeyCode, is_pressed: bool) {
         match (code, is_pressed) {
-            (KeyCode::Escape, true) => event_loop.exit(),
+            (KeyCode::Space, true) => self.scene.toggle_rotation(),
+            (KeyCode::ArrowLeft, true) => self.scene.move_camera_azimuth(1),
+            (KeyCode::ArrowRight, true) => self.scene.move_camera_azimuth(-1),
+            (KeyCode::ArrowDown, true) => self.scene.move_camera_latitude(-1),
+            (KeyCode::ArrowUp, true) => self.scene.move_camera_latitude(1),
             _ => {}
         }
     }
@@ -113,7 +143,6 @@ impl ApplicationState {
     }
 
     pub fn render(&mut self) -> anyhow::Result<()> {
-        self.scene.prepare_render(&mut self.gfx);
         self.gfx.render()?;
         Ok(())
     }
@@ -159,21 +188,22 @@ impl ApplicationHandler<ApplicationState> for Application {
 
         let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
 
-        cfg_select! {
-            target_arch = "wasm32" => {
-                if let Some(proxy) = self.proxy.take() {
-                    wasm_bindgen_futures::spawn_local(async move {
-                        assert!(proxy.send_event(
-                            ApplicationState::new(window)
-                                .await
-                                .expect("Unable to create canvas")
-                        ).is_ok());
-                    });
-                }
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(proxy) = self.proxy.take() {
+                wasm_bindgen_futures::spawn_local(async move {
+                    assert!(proxy.send_event(
+                        ApplicationState::new(window)
+                            .await
+                            .expect("Unable to create canvas")
+                    ).is_ok());
+                });
             }
-            _ => {
-                self.state = Some(pollster::block_on(ApplicationState::new(window)).unwrap());
-            }
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.state = Some(pollster::block_on(ApplicationState::new(window)).unwrap());
         }
     }
 
@@ -204,16 +234,17 @@ impl ApplicationHandler<ApplicationState> for Application {
                     }
                 };
             }
+            #[cfg(not(target_arch = "wasm32"))]
             WindowEvent::KeyboardInput {
                 event:
                     KeyEvent {
-                        physical_key: PhysicalKey::Code(code),
-                        state: key_state,
+                        physical_key: PhysicalKey::Code(KeyCode::Escape),
+                        state: ElementState::Pressed,
                         ..
                     },
                 ..
-            } => state.handle_key(event_loop, code, key_state.is_pressed()),
-            _ => {}
+            } => event_loop.exit(),
+            _ => state.handle_event(event),
         }
     }
 
