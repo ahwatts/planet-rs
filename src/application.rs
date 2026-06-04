@@ -3,18 +3,20 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use cgmath::{Deg, InnerSpace, Quaternion, Rotation3, Vector3};
-use tracing::debug;
+use tracing::{debug, error};
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 #[cfg(target_arch = "wasm32")]
 use winit::event_loop::{EventLoop, EventLoopProxy};
 use winit::{
     application::ApplicationHandler,
-    event::{ElementState, KeyEvent, WindowEvent},
+    event::{KeyEvent, WindowEvent},
     event_loop::ActiveEventLoop,
     keyboard::{KeyCode, PhysicalKey},
     window::Window,
 };
+#[cfg(not(target_arch = "wasm32"))]
+use winit::event::ElementState;
 
 use crate::{
     camera::Camera,
@@ -79,6 +81,10 @@ impl SceneState {
         self.camera.rotate(Deg(0.0), Deg(dir as f32));
     }
 
+    pub fn reset_camera(&mut self) {
+        self.camera.eye = (0.0, 0.0, 7.0).into();
+    }
+
     pub fn camera(&self) -> &Camera {
         &self.camera
     }
@@ -129,11 +135,15 @@ impl ApplicationState {
     pub fn handle_key(&mut self, code: KeyCode, is_pressed: bool) {
         match (code, is_pressed) {
             (KeyCode::Space, true) => self.scene.toggle_rotation(),
-            (KeyCode::ArrowLeft, true) => self.scene.move_camera_azimuth(1),
-            (KeyCode::ArrowRight, true) => self.scene.move_camera_azimuth(-1),
-            (KeyCode::ArrowDown, true) => self.scene.move_camera_latitude(-1),
-            (KeyCode::ArrowUp, true) => self.scene.move_camera_latitude(1),
-            _ => {}
+            (KeyCode::ArrowLeft, true) => self.scene.move_camera_azimuth(-1),
+            (KeyCode::ArrowRight, true) => self.scene.move_camera_azimuth(1),
+            (KeyCode::ArrowDown, true) => self.scene.move_camera_latitude(1),
+            (KeyCode::ArrowUp, true) => self.scene.move_camera_latitude(-1),
+            (KeyCode::Home, true) => self.scene.reset_camera(),
+            (KeyCode::KeyH, true) => self.scene.reset_camera(),
+            _ => {
+                debug!("Key pressed: {:?} is_pressed: {}", code, is_pressed);
+            }
         }
     }
 
@@ -221,7 +231,6 @@ impl ApplicationHandler<ApplicationState> for Application {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(size) => {
-                // debug!("resize: new size = {:?}", size);
                 state.resize(size.width, size.height);
             }
             WindowEvent::RedrawRequested => {
@@ -229,7 +238,7 @@ impl ApplicationHandler<ApplicationState> for Application {
                 match state.render() {
                     Ok(_) => {}
                     Err(e) => {
-                        tracing::error!("{e}");
+                        error!("{e}");
                         event_loop.exit();
                     }
                 };
