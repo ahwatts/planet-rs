@@ -6,6 +6,8 @@ use cgmath::{Deg, InnerSpace, Quaternion, Rotation3, Vector3};
 use tracing::{debug, error};
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
+#[cfg(not(target_arch = "wasm32"))]
+use winit::event::ElementState;
 #[cfg(target_arch = "wasm32")]
 use winit::event_loop::{EventLoop, EventLoopProxy};
 use winit::{
@@ -15,8 +17,6 @@ use winit::{
     keyboard::{KeyCode, PhysicalKey},
     window::Window,
 };
-#[cfg(not(target_arch = "wasm32"))]
-use winit::event::ElementState;
 
 use crate::{
     camera::Camera,
@@ -202,11 +202,15 @@ impl ApplicationHandler<ApplicationState> for Application {
         {
             if let Some(proxy) = self.proxy.take() {
                 wasm_bindgen_futures::spawn_local(async move {
-                    assert!(proxy.send_event(
-                        ApplicationState::new(window)
-                            .await
-                            .expect("Unable to create canvas")
-                    ).is_ok());
+                    assert!(
+                        proxy
+                            .send_event(
+                                ApplicationState::new(window)
+                                    .await
+                                    .expect("Unable to create canvas")
+                            )
+                            .is_ok()
+                    );
                 });
             }
         }

@@ -44,6 +44,6 @@ impl Camera {
             cam_dir = Quaternion::from_axis_angle(horizontal, -(dphi.into())) * cam_dir;
         }
 
-        self.eye = self.target + cam_dir*radius;
+        self.eye = self.target + cam_dir * radius;
     }
 }
