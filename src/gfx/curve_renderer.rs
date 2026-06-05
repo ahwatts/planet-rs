@@ -10,7 +10,7 @@ use wgpu::{
     BindGroupLayoutEntry, BindingType, BlendState, Buffer, BufferAddress, BufferBindingType,
     BufferUsages, ColorTargetState, ColorWrites, Device, FragmentState, MultisampleState,
     PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode, PrimitiveState,
-    PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
+    PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor,
     ShaderStages, SurfaceConfiguration, VertexBufferLayout, VertexState, VertexStepMode,
     include_wgsl,
     util::{BufferInitDescriptor, DeviceExt},
@@ -28,7 +28,6 @@ pub struct CurveDisplayParams {
 }
 
 pub struct CurveRenderer {
-    pub shader: ShaderModule,
     pub vertices: Buffer,
     pub num_vertices: u32,
     pub projection: Buffer,
@@ -140,7 +139,6 @@ impl CurveRenderer {
         });
 
         Self {
-            shader,
             vertices,
             num_vertices,
             projection,
@@ -177,11 +175,144 @@ impl CurveRenderer {
     }
 }
 
-// pub struct CurveControlPointRenderer {
-//     pub shader: ShaderModule,
-//     pub vertices: Buffer,
-//     pub pipeline: RenderPipeline,
-// }
+pub struct CurveControlPointRenderer {
+    pub vertices: Buffer,
+    pub num_vertices: u32,
+    pub projection: Buffer,
+    pub projection_bind_group_layout: BindGroupLayout,
+    pub projection_bind_group: BindGroup,
+    pub pipeline: RenderPipeline,
+}
+
+impl CurveControlPointRenderer {
+    pub fn new(
+        device: &Device,
+        surface_config: &SurfaceConfiguration,
+        curve: &CubicSpline<f32>,
+        params: &CurveDisplayParams,
+    ) -> Self {
+        let raw_vertices = Self::create_geometry(curve);
+        let num_vertices = raw_vertices.len() as u32;
+        let raw_projection = ortho(
+            params.min_x,
+            params.max_x,
+            params.min_y,
+            params.max_y,
+            -1.0,
+            1.0,
+        );
+        debug!("raw_projection = {:?}", raw_projection);
+        let raw_projection: [[f32; 4]; 4] = (OPENGL_TO_WGPU_MATRIX * raw_projection).into();
+
+        let vertices = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("Curve vertex buffer"),
+            contents: bytemuck::cast_slice(raw_vertices.as_slice()),
+            usage: BufferUsages::VERTEX,
+        });
+
+        let projection = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("Curve projection uniform buffer"),
+            contents: bytemuck::cast_slice(&raw_projection),
+            usage: BufferUsages::UNIFORM,
+        });
+
+        let shader = device.create_shader_module(include_wgsl!("shaders/control_point.wgsl"));
+
+        let projection_bind_group_layout =
+            device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+                label: Some("Curve projection bind group layout"),
+                entries: &[BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: ShaderStages::VERTEX,
+                    ty: BindingType::Buffer {
+                        ty: BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            });
+
+        let projection_bind_group = device.create_bind_group(&BindGroupDescriptor {
+            label: Some("Curve projection bind group"),
+            layout: &projection_bind_group_layout,
+            entries: &[BindGroupEntry {
+                binding: 0,
+                resource: projection.as_entire_binding(),
+            }],
+        });
+
+        let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("Curve display pipeline layout"),
+            bind_group_layouts: &[Some(&projection_bind_group_layout)],
+            immediate_size: 0,
+        });
+
+        let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("Curve display render pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: PipelineCompilationOptions::default(),
+                buffers: &[CurveBufferVertex::desc()],
+            },
+            primitive: PrimitiveState {
+                topology: PrimitiveTopology::PointList,
+                strip_index_format: None,
+                front_face: wgpu::FrontFace::Ccw,
+                cull_mode: None,
+                unclipped_depth: false,
+                polygon_mode: PolygonMode::Fill,
+                conservative: false,
+            },
+            depth_stencil: None,
+            multisample: MultisampleState {
+                count: 1,
+                mask: !0,
+                alpha_to_coverage_enabled: false,
+            },
+            fragment: Some(FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: PipelineCompilationOptions::default(),
+                targets: &[Some(ColorTargetState {
+                    format: surface_config.format,
+                    blend: Some(BlendState::REPLACE),
+                    write_mask: ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+
+        Self {
+            vertices,
+            num_vertices,
+            projection,
+            projection_bind_group_layout,
+            projection_bind_group,
+            pipeline,
+        }
+    }
+
+    pub fn render(&self, render_pass: &mut RenderPass) {
+        render_pass.set_pipeline(&self.pipeline);
+        render_pass.set_bind_group(0, &self.projection_bind_group, &[]);
+        render_pass.set_vertex_buffer(0, self.vertices.slice(..));
+        render_pass.draw(0..self.num_vertices, 0..1);
+    }
+
+    fn create_geometry(curve: &CubicSpline<f32>) -> Vec<CurveBufferVertex> {
+        curve.control_points()
+            .map(|(x, y)| {
+                CurveBufferVertex {
+                    position: [*x, *y],
+                }
+            })
+            .collect()
+    }
+}
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, NoUninit)]
