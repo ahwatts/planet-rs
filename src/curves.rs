@@ -11,6 +11,10 @@ impl<T: BaseFloat + Default> CubicSpline<T> {
         Default::default()
     }
 
+    pub fn control_points(&self) -> impl Iterator<Item = &(T, T)> {
+        self.control_points.iter()
+    }
+
     pub fn add_control_point(mut self, x: T, y: T) -> Self {
         let eps = T::epsilon();
 
@@ -19,18 +23,20 @@ impl<T: BaseFloat + Default> CubicSpline<T> {
         // If its x-coordinate is basically equal to either the x-coordinate of
         // the previous point or the x-coordinate of the next point, don't add
         // the new point.
-        if self
-            .control_points
-            .get(index - 1)
-            .map(|v| (x - v.0).abs() < eps)
-            .unwrap_or(false)
-            || self
+        if !self.control_points.is_empty() && index > 0 {
+            let equal_prev = self
+                .control_points
+                .get(index - 1)
+                .map(|v| (x - v.0).abs() < eps)
+                .unwrap_or(false);
+            let equal_next = self
                 .control_points
                 .get(index)
                 .map(|v| (x - v.0).abs() < eps)
-                .unwrap_or(false)
-        {
-            return self;
+                .unwrap_or(false);
+            if equal_prev || equal_next {
+                return self;
+            }
         }
 
         self.control_points.insert(index, (x, y));

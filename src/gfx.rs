@@ -6,6 +6,7 @@ mod texture;
 mod transform;
 
 pub use camera_uniform::CameraUniform;
+pub use curve_renderer::{CurveDisplayParams, CurveRenderer};
 pub use system::System;
 pub use terrain_renderer::TerrainRenderer;
 pub use texture::Texture;

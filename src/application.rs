@@ -20,7 +20,8 @@ use winit::{
 
 use crate::{
     camera::Camera,
-    gfx::System,
+    curves::CubicSpline,
+    gfx::{CurveDisplayParams, System},
     noise::{PerlinNoise, Turbulence},
     terrain::Terrain,
     transform::Transform,
@@ -30,6 +31,8 @@ pub struct SceneState {
     camera: Camera,
     terrain: Terrain,
     planet_xform: Transform,
+    curve: CubicSpline<f32>,
+    curve_bounds: CurveDisplayParams,
     last_frame: Instant,
     rotating: bool,
 }
@@ -37,6 +40,14 @@ pub struct SceneState {
 impl SceneState {
     pub fn new(width: u32, height: u32) -> Self {
         let noise = Turbulence::new(PerlinNoise::<_, 256>::new(), 3);
+        let curve = CubicSpline::new()
+            .add_control_point(-1.0, -1.0)
+            .add_control_point(-0.5, -0.5)
+            .add_control_point(0.0, -0.1)
+            .add_control_point(0.5, 0.8)
+            .add_control_point(0.75, 1.2)
+            .add_control_point(1.0, 1.2);
+
         Self {
             camera: Camera {
                 eye: (0.0, 0.0, 7.0).into(),
@@ -51,6 +62,14 @@ impl SceneState {
             planet_xform: Transform::new(),
             last_frame: Instant::now(),
             rotating: true,
+            curve,
+            curve_bounds: CurveDisplayParams {
+                min_x: -1.1,
+                max_x: 1.1,
+                min_y: -1.1,
+                max_y: 1.3,
+                num_points: 1000,
+            },
         }
     }
 
@@ -95,6 +114,14 @@ impl SceneState {
 
     pub fn planet_xform(&self) -> &Transform {
         &self.planet_xform
+    }
+
+    pub fn curve(&self) -> &CubicSpline<f32> {
+        &self.curve
+    }
+
+    pub fn curve_bounds(&self) -> &CurveDisplayParams {
+        &self.curve_bounds
     }
 }
 

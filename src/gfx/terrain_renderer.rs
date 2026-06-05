@@ -7,9 +7,8 @@ use wgpu::{
     ColorWrites, DepthBiasState, DepthStencilState, Device, FragmentState, FrontFace, IndexFormat,
     MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode,
     PrimitiveState, PrimitiveTopology, Queue, RenderPass, RenderPipeline, RenderPipelineDescriptor,
-    ShaderModule, ShaderModuleDescriptor, ShaderSource, ShaderStages, StencilState,
-    SurfaceConfiguration, VertexAttribute, VertexBufferLayout, VertexFormat, VertexState,
-    VertexStepMode,
+    ShaderModule, ShaderStages, StencilState, SurfaceConfiguration, VertexAttribute,
+    VertexBufferLayout, VertexFormat, VertexState, VertexStepMode, include_wgsl,
     util::{BufferInitDescriptor, DeviceExt},
 };
 
@@ -60,10 +59,7 @@ impl TerrainRenderer {
             usage: BufferUsages::INDEX,
         });
 
-        let shader = device.create_shader_module(ShaderModuleDescriptor {
-            label: Some("Terrain shader"),
-            source: ShaderSource::Wgsl(include_str!("shaders/terrain.wgsl").into()),
-        });
+        let shader = device.create_shader_module(include_wgsl!("shaders/terrain.wgsl"));
 
         let camera_bind_group_layout =
             device.create_bind_group_layout(&BindGroupLayoutDescriptor {

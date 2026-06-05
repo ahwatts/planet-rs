@@ -3,16 +3,21 @@
 use std::mem;
 
 use bytemuck::NoUninit;
+use cgmath::ortho;
+use tracing::debug;
 use wgpu::{
-    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, Buffer, BufferAddress,
-    BufferBindingType, BufferUsages, Device, RenderPipeline, ShaderModule, ShaderModuleDescriptor,
-    ShaderSource, ShaderStages, SurfaceConfiguration, VertexBufferLayout, VertexStepMode,
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
+    BindGroupLayoutEntry, BindingType, BlendState, Buffer, BufferAddress, BufferBindingType,
+    BufferUsages, ColorTargetState, ColorWrites, Device, FragmentState, MultisampleState,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode, PrimitiveState,
+    PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderModule,
+    ShaderStages, SurfaceConfiguration, VertexBufferLayout, VertexState, VertexStepMode,
     include_wgsl,
     util::{BufferInitDescriptor, DeviceExt},
     vertex_attr_array,
 };
 
-use crate::curves::CubicSpline;
+use crate::{camera::OPENGL_TO_WGPU_MATRIX, curves::CubicSpline};
 
 pub struct CurveDisplayParams {
     pub min_x: f32,
@@ -25,6 +30,10 @@ pub struct CurveDisplayParams {
 pub struct CurveRenderer {
     pub shader: ShaderModule,
     pub vertices: Buffer,
+    pub num_vertices: u32,
+    pub projection: Buffer,
+    pub projection_bind_group_layout: BindGroupLayout,
+    pub projection_bind_group: BindGroup,
     pub pipeline: RenderPipeline,
 }
 
@@ -36,11 +45,28 @@ impl CurveRenderer {
         params: &CurveDisplayParams,
     ) -> Self {
         let raw_vertices = Self::create_geometry(params, curve);
+        let num_vertices = raw_vertices.len() as u32;
+        let raw_projection = ortho(
+            params.min_x,
+            params.max_x,
+            params.min_y,
+            params.max_y,
+            -1.0,
+            1.0,
+        );
+        debug!("raw_projection = {:?}", raw_projection);
+        let raw_projection: [[f32; 4]; 4] = (OPENGL_TO_WGPU_MATRIX * raw_projection).into();
 
         let vertices = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Curve vertex buffer"),
             contents: bytemuck::cast_slice(raw_vertices.as_slice()),
             usage: BufferUsages::VERTEX,
+        });
+
+        let projection = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("Curve projection uniform buffer"),
+            contents: bytemuck::cast_slice(&raw_projection),
+            usage: BufferUsages::UNIFORM,
         });
 
         let shader = device.create_shader_module(include_wgsl!("shaders/curve.wgsl"));
@@ -60,109 +86,94 @@ impl CurveRenderer {
                 }],
             });
 
-        // let camera_bind_group = device.create_bind_group(&BindGroupDescriptor {
-        //     label: Some("Terrain camera bind group"),
-        //     layout: &camera_bind_group_layout,
-        //     entries: &[BindGroupEntry {
-        //         binding: 0,
-        //         resource: camera.buffer().as_entire_binding(),
-        //     }],
-        // });
+        let projection_bind_group = device.create_bind_group(&BindGroupDescriptor {
+            label: Some("Curve projection bind group"),
+            layout: &projection_bind_group_layout,
+            entries: &[BindGroupEntry {
+                binding: 0,
+                resource: projection.as_entire_binding(),
+            }],
+        });
 
-        // let xform_bind_group_layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        //     label: Some("Terrain transform bind group layout descriptor"),
-        //     entries: &[BindGroupLayoutEntry {
-        //         binding: 0,
-        //         visibility: ShaderStages::VERTEX,
-        //         ty: wgpu::BindingType::Buffer {
-        //             ty: wgpu::BufferBindingType::Uniform,
-        //             has_dynamic_offset: false,
-        //             min_binding_size: None,
-        //         },
-        //         count: None,
-        //     }],
-        // });
+        let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("Curve display pipeline layout"),
+            bind_group_layouts: &[Some(&projection_bind_group_layout)],
+            immediate_size: 0,
+        });
 
-        // let xform_bind_group = device.create_bind_group(&BindGroupDescriptor {
-        //     label: Some("Terrain transform bind group"),
-        //     layout: &xform_bind_group_layout,
-        //     entries: &[BindGroupEntry {
-        //         binding: 0,
-        //         resource: xform_uniform.buffer().as_entire_binding(),
-        //     }],
-        // });
+        let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("Curve display render pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: PipelineCompilationOptions::default(),
+                buffers: &[CurveBufferVertex::desc()],
+            },
+            primitive: PrimitiveState {
+                topology: PrimitiveTopology::LineStrip,
+                strip_index_format: None,
+                front_face: wgpu::FrontFace::Ccw,
+                cull_mode: None,
+                unclipped_depth: false,
+                polygon_mode: PolygonMode::Fill,
+                conservative: false,
+            },
+            depth_stencil: None,
+            multisample: MultisampleState {
+                count: 1,
+                mask: !0,
+                alpha_to_coverage_enabled: false,
+            },
+            fragment: Some(FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: PipelineCompilationOptions::default(),
+                targets: &[Some(ColorTargetState {
+                    format: surface_config.format,
+                    blend: Some(BlendState::REPLACE),
+                    write_mask: ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
 
-        // let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
-        //     label: Some("Terrain render pipeline layout"),
-        //     bind_group_layouts: &[
-        //         Some(&camera_bind_group_layout),
-        //         Some(&xform_bind_group_layout),
-        //     ],
-        //     immediate_size: 0,
-        // });
+        Self {
+            shader,
+            vertices,
+            num_vertices,
+            projection,
+            projection_bind_group_layout,
+            projection_bind_group,
+            pipeline,
+        }
+    }
 
-        // let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
-        //     label: Some("Terrain render pipeline"),
-        //     layout: Some(&pipeline_layout),
-        //     vertex: VertexState {
-        //         module: &shader,
-        //         entry_point: Some("vs_main"),
-        //         compilation_options: PipelineCompilationOptions::default(),
-        //         buffers: &[TerrainBufferVertex::desc()],
-        //     },
-        //     primitive: PrimitiveState {
-        //         topology: PrimitiveTopology::TriangleList,
-        //         strip_index_format: None,
-        //         front_face: FrontFace::Ccw,
-        //         cull_mode: None,
-        //         unclipped_depth: false,
-        //         polygon_mode: PolygonMode::Fill,
-        //         conservative: false,
-        //     },
-        //     depth_stencil: Some(DepthStencilState {
-        //         format: gfx::Texture::DEPTH_FORMAT,
-        //         depth_write_enabled: Some(true),
-        //         depth_compare: Some(wgpu::CompareFunction::Less),
-        //         stencil: StencilState::default(),
-        //         bias: DepthBiasState::default(),
-        //     }),
-        //     multisample: MultisampleState {
-        //         count: 1,
-        //         mask: !0,
-        //         alpha_to_coverage_enabled: false,
-        //     },
-        //     fragment: Some(FragmentState {
-        //         module: &shader,
-        //         entry_point: Some("fs_main"),
-        //         compilation_options: PipelineCompilationOptions::default(),
-        //         targets: &[Some(ColorTargetState {
-        //             format: surface_config.format,
-        //             blend: Some(BlendState::REPLACE),
-        //             write_mask: ColorWrites::ALL,
-        //         })],
-        //     }),
-        //     multiview_mask: None,
-        //     cache: None,
-        // });
-
-        // Self {
-        //     shader,
-        //     vertices,
-        //     indices,
-        //     num_indices: geometry.indices().len() as u32,
-        //     pipeline,
-        //     camera_bind_group,
-        //     xform_uniform,
-        //     xform_bind_group,
-        // }
-        todo!()
+    pub fn render(&self, render_pass: &mut RenderPass) {
+        render_pass.set_pipeline(&self.pipeline);
+        render_pass.set_bind_group(0, &self.projection_bind_group, &[]);
+        render_pass.set_vertex_buffer(0, self.vertices.slice(..));
+        render_pass.draw(0..self.num_vertices, 0..1);
     }
 
     fn create_geometry(
         params: &CurveDisplayParams,
         curve: &CubicSpline<f32>,
     ) -> Vec<CurveBufferVertex> {
-        todo!()
+        let width = params.max_x - params.min_x;
+        let start_x = params.min_x + 0.1 * width;
+        let end_x = params.max_x - 0.1 * width;
+        let h = (end_x - start_x) / (params.num_points as f32);
+
+        (0..params.num_points)
+            .map(|i| {
+                let x = start_x + (i as f32) * h;
+                CurveBufferVertex {
+                    position: [x, curve.evaluate(x)],
+                }
+            })
+            .collect()
     }
 }
 
@@ -188,4 +199,10 @@ impl CurveBufferVertex {
             ],
         }
     }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, NoUninit)]
+struct CurveProjectionUniform {
+    projection: [[f32; 4]; 4],
 }

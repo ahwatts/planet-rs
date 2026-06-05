@@ -4,14 +4,14 @@ use wgpu::{
     Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor,
     ExperimentalFeatures, Features, Instance, InstanceDescriptor, Limits, LoadOp, Operations,
     PowerPreference, Queue, RenderPassColorAttachment, RenderPassDepthStencilAttachment,
-    RenderPassDescriptor, RequestAdapterOptions, Surface, SurfaceConfiguration, TextureUsages,
-    TextureViewDescriptor,
+    RenderPassDescriptor, RequestAdapterOptions, StoreOp, Surface, SurfaceConfiguration,
+    TextureUsages, TextureViewDescriptor,
 };
 use winit::window::Window;
 
 use crate::{
     application::SceneState,
-    gfx::{self, CameraUniform, TerrainRenderer},
+    gfx::{self, CameraUniform, TerrainRenderer, curve_renderer::CurveRenderer},
 };
 
 pub struct System {
@@ -31,6 +31,7 @@ pub struct System {
 
     // App-specific stuff holding wgpu handles
     terrain_renderer: TerrainRenderer,
+    curve_renderer: CurveRenderer,
 
     // Other app-specifc stuff (Uniforms)
     camera_uniform: CameraUniform,
@@ -64,7 +65,7 @@ impl System {
         let (device, queue) = adapter
             .request_device(&DeviceDescriptor {
                 label: None,
-                required_features: Features::empty(),
+                required_features: Features::POLYGON_MODE_LINE,
                 #[cfg(not(target_arch = "wasm32"))]
                 required_limits: Limits::defaults(),
                 #[cfg(target_arch = "wasm32")]
@@ -104,6 +105,12 @@ impl System {
         let camera_uniform = CameraUniform::new(&device, scene.camera());
         let terrain_renderer =
             TerrainRenderer::new(&device, &surface_config, scene.terrain(), &camera_uniform);
+        let curve_renderer = CurveRenderer::new(
+            &device,
+            &surface_config,
+            scene.curve(),
+            scene.curve_bounds(),
+        );
 
         Ok(Self {
             window,
@@ -118,6 +125,7 @@ impl System {
 
             camera_uniform,
             terrain_renderer,
+            curve_renderer,
 
             max_tex_dimension,
         })
@@ -179,7 +187,7 @@ impl System {
             });
 
         {
-            let mut render_pass = encoder.begin_render_pass(&RenderPassDescriptor {
+            let mut planet_render_pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: Some("Render pass"),
                 color_attachments: &[Some(RenderPassColorAttachment {
                     view: &view,
@@ -192,7 +200,7 @@ impl System {
                             b: 0.0,
                             a: 1.0,
                         }),
-                        store: wgpu::StoreOp::Store,
+                        store: StoreOp::Store,
                     },
                 })],
                 depth_stencil_attachment: self.depth_texture.as_ref().map(|t| {
@@ -210,7 +218,27 @@ impl System {
                 multiview_mask: None,
             });
 
-            self.terrain_renderer.render(&mut render_pass);
+            self.terrain_renderer.render(&mut planet_render_pass);
+        }
+
+        {
+            let mut curve_render_pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                label: Some("Curve render pass"),
+                color_attachments: &[Some(RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: Operations {
+                        load: LoadOp::Load,
+                        store: StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            self.curve_renderer.render(&mut curve_render_pass);
         }
 
         self.queue.submit(iter::once(encoder.finish()));
