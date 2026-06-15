@@ -66,7 +66,7 @@ impl System {
         let (device, queue) = adapter
             .request_device(&DeviceDescriptor {
                 label: None,
-                required_features: Features::POLYGON_MODE_LINE,
+                required_features: Features::empty(), /* Features::POLYGON_MODE_LINE | Features::PRIMITIVE_INDEX */
                 #[cfg(not(target_arch = "wasm32"))]
                 required_limits: Limits::defaults(),
                 #[cfg(target_arch = "wasm32")]

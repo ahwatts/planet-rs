@@ -25,6 +25,7 @@ pub struct CurveDisplayParams {
     pub min_y: f32,
     pub max_y: f32,
     pub num_points: u32,
+    pub thickness: f32,
 }
 
 pub struct CurveRenderer {
@@ -57,7 +58,6 @@ impl CurveRenderer {
             1.0,
         );
         let raw_projection: [[f32; 4]; 4] = (OPENGL_TO_WGPU_MATRIX * raw_projection).into();
-        let raw_thickness: f32 = 0.005;
 
         let vertices = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Curve vertex buffer"),
@@ -73,7 +73,7 @@ impl CurveRenderer {
 
         let thickness = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Curve thickness uniform buffer"),
-            contents: &bytemuck::cast_slice(&[raw_thickness]),
+            contents: &bytemuck::cast_slice(&[params.thickness]),
             usage: BufferUsages::UNIFORM,
         });
 

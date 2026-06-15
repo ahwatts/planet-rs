@@ -69,6 +69,7 @@ impl SceneState {
                 min_y: -1.1,
                 max_y: 1.3,
                 num_points: 1000,
+                thickness: 0.01,
             },
         }
     }
