@@ -11,7 +11,7 @@ use winit::window::Window;
 
 use crate::{
     application::SceneState,
-    gfx::{self, CameraUniform, TerrainRenderer, curve_renderer::{CurveControlPointRenderer, CurveRenderer}},
+    gfx::{self, CameraUniform, TerrainRenderer, curve_renderer::CurveRenderer},
 };
 
 pub struct System {
@@ -32,7 +32,7 @@ pub struct System {
     // App-specific stuff holding wgpu handles
     terrain_renderer: TerrainRenderer,
     curve_renderer: CurveRenderer,
-    control_point_renderer: CurveControlPointRenderer,
+    // control_point_renderer: CurveControlPointRenderer,
 
     // Other app-specifc stuff (Uniforms)
     camera_uniform: CameraUniform,
@@ -112,12 +112,12 @@ impl System {
             scene.curve(),
             scene.curve_bounds(),
         );
-        let control_point_renderer = CurveControlPointRenderer::new(
-            &device,
-            &surface_config,
-            scene.curve(),
-            scene.curve_bounds(),
-        );
+        // let control_point_renderer = CurveControlPointRenderer::new(
+        //     &device,
+        //     &surface_config,
+        //     scene.curve(),
+        //     scene.curve_bounds(),
+        // );
 
         Ok(Self {
             window,
@@ -133,8 +133,7 @@ impl System {
             camera_uniform,
             terrain_renderer,
             curve_renderer,
-            control_point_renderer,
-
+            // control_point_renderer,
             max_tex_dimension,
         })
     }
@@ -247,7 +246,7 @@ impl System {
                 multiview_mask: None,
             });
             self.curve_renderer.render(&mut curve_render_pass);
-            self.control_point_renderer.render(&mut curve_render_pass);
+            // self.control_point_renderer.render(&mut curve_render_pass);
         }
 
         self.queue.submit(iter::once(encoder.finish()));

@@ -3,15 +3,15 @@
 use std::mem;
 
 use bytemuck::NoUninit;
-use cgmath::ortho;
+use cgmath::{InnerSpace, ortho, vec2};
 use tracing::debug;
 use wgpu::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindingType, BlendState, Buffer, BufferAddress, BufferBindingType,
     BufferUsages, ColorTargetState, ColorWrites, Device, FragmentState, MultisampleState,
     PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode, PrimitiveState,
-    PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor,
-    ShaderStages, SurfaceConfiguration, VertexBufferLayout, VertexState, VertexStepMode,
+    PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderStages,
+    SurfaceConfiguration, VertexAttribute, VertexBufferLayout, VertexState, VertexStepMode,
     include_wgsl,
     util::{BufferInitDescriptor, DeviceExt},
     vertex_attr_array,
@@ -31,9 +31,12 @@ pub struct CurveRenderer {
     pub vertices: Buffer,
     pub num_vertices: u32,
     pub projection: Buffer,
-    pub projection_bind_group_layout: BindGroupLayout,
-    pub projection_bind_group: BindGroup,
-    pub pipeline: RenderPipeline,
+    projection_bind_group_layout: BindGroupLayout,
+    projection_bind_group: BindGroup,
+    pub thickness: Buffer,
+    thickness_bind_group_layout: BindGroupLayout,
+    thickness_bind_group: BindGroup,
+    pipeline: RenderPipeline,
 }
 
 impl CurveRenderer {
@@ -53,8 +56,8 @@ impl CurveRenderer {
             -1.0,
             1.0,
         );
-        debug!("raw_projection = {:?}", raw_projection);
         let raw_projection: [[f32; 4]; 4] = (OPENGL_TO_WGPU_MATRIX * raw_projection).into();
+        let raw_thickness: f32 = 0.005;
 
         let vertices = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Curve vertex buffer"),
@@ -65,6 +68,12 @@ impl CurveRenderer {
         let projection = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Curve projection uniform buffer"),
             contents: bytemuck::cast_slice(&raw_projection),
+            usage: BufferUsages::UNIFORM,
+        });
+
+        let thickness = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("Curve thickness uniform buffer"),
+            contents: &bytemuck::cast_slice(&[raw_thickness]),
             usage: BufferUsages::UNIFORM,
         });
 
@@ -94,9 +103,36 @@ impl CurveRenderer {
             }],
         });
 
+        let thickness_bind_group_layout =
+            device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+                label: Some("Curve thickness bind group layout"),
+                entries: &[BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: ShaderStages::VERTEX,
+                    ty: BindingType::Buffer {
+                        ty: BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            });
+
+        let thickness_bind_group = device.create_bind_group(&BindGroupDescriptor {
+            label: Some("Curve thickness bind group"),
+            layout: &thickness_bind_group_layout,
+            entries: &[BindGroupEntry {
+                binding: 0,
+                resource: thickness.as_entire_binding(),
+            }],
+        });
+
         let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("Curve display pipeline layout"),
-            bind_group_layouts: &[Some(&projection_bind_group_layout)],
+            bind_group_layouts: &[
+                Some(&projection_bind_group_layout),
+                Some(&thickness_bind_group_layout),
+            ],
             immediate_size: 0,
         });
 
@@ -110,7 +146,7 @@ impl CurveRenderer {
                 buffers: &[CurveBufferVertex::desc()],
             },
             primitive: PrimitiveState {
-                topology: PrimitiveTopology::LineStrip,
+                topology: PrimitiveTopology::TriangleStrip,
                 strip_index_format: None,
                 front_face: wgpu::FrontFace::Ccw,
                 cull_mode: None,
@@ -144,6 +180,9 @@ impl CurveRenderer {
             projection,
             projection_bind_group_layout,
             projection_bind_group,
+            thickness,
+            thickness_bind_group_layout,
+            thickness_bind_group,
             pipeline,
         }
     }
@@ -151,6 +190,7 @@ impl CurveRenderer {
     pub fn render(&self, render_pass: &mut RenderPass) {
         render_pass.set_pipeline(&self.pipeline);
         render_pass.set_bind_group(0, &self.projection_bind_group, &[]);
+        render_pass.set_bind_group(1, &self.thickness_bind_group, &[]);
         render_pass.set_vertex_buffer(0, self.vertices.slice(..));
         render_pass.draw(0..self.num_vertices, 0..1);
     }
@@ -165,11 +205,27 @@ impl CurveRenderer {
         let h = (end_x - start_x) / (params.num_points as f32);
 
         (0..params.num_points)
-            .map(|i| {
+            .flat_map(|i| {
                 let x = start_x + (i as f32) * h;
-                CurveBufferVertex {
-                    position: [x, curve.evaluate(x)],
-                }
+                let y = curve.evaluate(x);
+                let nx = start_x + ((i + 1) as f32) * h;
+                let ny = curve.evaluate(nx);
+
+                let pi = vec2(x, y);
+                let ni = vec2(nx, ny);
+                let dir = (ni - pi).normalize();
+                [
+                    CurveBufferVertex {
+                        position: [x, y],
+                        normal: [-dir.y, dir.x],
+                        miter: 1.0,
+                    },
+                    CurveBufferVertex {
+                        position: [x, y],
+                        normal: [-dir.y, dir.x],
+                        miter: -1.0,
+                    },
+                ]
             })
             .collect()
     }
@@ -304,11 +360,12 @@ impl CurveControlPointRenderer {
     }
 
     fn create_geometry(curve: &CubicSpline<f32>) -> Vec<CurveBufferVertex> {
-        curve.control_points()
-            .map(|(x, y)| {
-                CurveBufferVertex {
-                    position: [*x, *y],
-                }
+        curve
+            .control_points()
+            .map(|(x, y)| CurveBufferVertex {
+                position: [*x, *y],
+                normal: [*x, *y],
+                miter: 1.0,
             })
             .collect()
     }
@@ -318,16 +375,22 @@ impl CurveControlPointRenderer {
 #[derive(Clone, Copy, Debug, NoUninit)]
 struct CurveBufferVertex {
     position: [f32; 2],
+    normal: [f32; 2],
+    miter: f32,
 }
+
+const CBV_ATTRIBUTES: [VertexAttribute; 3] = vertex_attr_array![
+    0 => Float32x2,
+    1 => Float32x2,
+    2 => Float32,
+];
 
 impl CurveBufferVertex {
     fn desc() -> VertexBufferLayout<'static> {
         VertexBufferLayout {
             array_stride: mem::size_of::<Self>() as BufferAddress,
             step_mode: VertexStepMode::Vertex,
-            attributes: &vertex_attr_array![
-                0 => Float32x2
-            ],
+            attributes: &CBV_ATTRIBUTES,
         }
     }
 }
