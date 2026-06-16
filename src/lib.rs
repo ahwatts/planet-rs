@@ -4,5 +4,6 @@ pub mod curves;
 pub mod gfx;
 pub mod models;
 pub mod noise;
+pub mod ocean;
 pub mod terrain;
 pub mod transform;

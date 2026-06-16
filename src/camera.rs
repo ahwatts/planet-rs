@@ -1,4 +1,6 @@
-use cgmath::{Deg, InnerSpace, Matrix4, Point3, Quaternion, Rad, Rotation3, Vector3, Vector4};
+use cgmath::{
+    Deg, InnerSpace, Matrix4, Point3, Quaternion, Rad, Rotation3, Transform, Vector3, Vector4,
+};
 
 #[rustfmt::skip]
 pub const OPENGL_TO_WGPU_MATRIX: Matrix4<f32> = Matrix4::from_cols(
@@ -21,6 +23,10 @@ pub struct Camera {
 impl Camera {
     pub fn view_matrix(&self) -> Matrix4<f32> {
         Matrix4::look_at_rh(self.eye, self.target, self.up)
+    }
+
+    pub fn inverse_view_matrix(&self) -> Matrix4<f32> {
+        self.view_matrix().inverse_transform().unwrap()
     }
 
     pub fn projection_matrix(&self) -> Matrix4<f32> {

@@ -1,0 +1,211 @@
+use std::mem;
+
+use bytemuck::NoUninit;
+use wgpu::{
+    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor,
+    BindGroupLayoutEntry, BlendState, Buffer, BufferAddress, BufferUsages, ColorTargetState,
+    ColorWrites, DepthBiasState, DepthStencilState, Device, FragmentState, FrontFace, IndexFormat,
+    MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode,
+    PrimitiveState, PrimitiveTopology, Queue, RenderPass, RenderPipeline, RenderPipelineDescriptor,
+    ShaderStages, StencilState, SurfaceConfiguration, VertexAttribute, VertexBufferLayout,
+    VertexState, VertexStepMode, include_wgsl,
+    util::{BufferInitDescriptor, DeviceExt},
+    vertex_attr_array,
+};
+
+use crate::{
+    application::SceneState,
+    gfx::{self, CameraUniform, transform::TransformUniform},
+    ocean::Ocean,
+    transform::Transform,
+};
+
+pub struct OceanRenderer {
+    // shader: ShaderModule,
+    vertices: Buffer,
+    indices: Buffer,
+    num_indices: u32,
+    pipeline: RenderPipeline,
+    camera_bind_group: BindGroup,
+    xform_uniform: TransformUniform,
+    xform_bind_group: BindGroup,
+}
+
+impl OceanRenderer {
+    pub fn new(
+        device: &Device,
+        surface_config: &SurfaceConfiguration,
+        geometry: &Ocean,
+        camera: &CameraUniform,
+    ) -> Self {
+        let vertices_data: Vec<_> = geometry
+            .vertices()
+            .iter()
+            .map(|v| OceanBufferVertex {
+                position: [v.position.x, v.position.y, v.position.z],
+                normal: [v.normal.x, v.normal.y, v.normal.z],
+            })
+            .collect();
+        let vertices = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("Ocean vertex buffer"),
+            contents: bytemuck::cast_slice(&vertices_data),
+            usage: BufferUsages::VERTEX,
+        });
+
+        let indices = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("Ocean index buffer"),
+            contents: bytemuck::cast_slice(geometry.indices()),
+            usage: BufferUsages::INDEX,
+        });
+
+        let xform_uniform = TransformUniform::new(device, &Transform::default());
+
+        let shader = device.create_shader_module(include_wgsl!("shaders/ocean.wgsl"));
+
+        let camera_bind_group_layout =
+            device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+                label: Some("Ocean camera bind group layout descriptor"),
+                entries: &[BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                }],
+            });
+
+        let camera_bind_group = device.create_bind_group(&BindGroupDescriptor {
+            label: Some("Ocean camera bind group"),
+            layout: &camera_bind_group_layout,
+            entries: &[BindGroupEntry {
+                binding: 0,
+                resource: camera.buffer().as_entire_binding(),
+            }],
+        });
+
+        let xform_bind_group_layout = device.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label: Some("Ocean transform bind group layout descriptor"),
+            entries: &[BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
+        });
+
+        let xform_bind_group = device.create_bind_group(&BindGroupDescriptor {
+            label: Some("Ocean transform bind group"),
+            layout: &xform_bind_group_layout,
+            entries: &[BindGroupEntry {
+                binding: 0,
+                resource: xform_uniform.buffer().as_entire_binding(),
+            }],
+        });
+
+        let pipeline_layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label: Some("Ocean render pipeline layout"),
+            bind_group_layouts: &[
+                Some(&camera_bind_group_layout),
+                Some(&xform_bind_group_layout),
+            ],
+            immediate_size: 0,
+        });
+
+        let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("Ocean render pipeline"),
+            layout: Some(&pipeline_layout),
+            vertex: VertexState {
+                module: &shader,
+                entry_point: Some("vs_main"),
+                compilation_options: PipelineCompilationOptions::default(),
+                buffers: &[OceanBufferVertex::desc()],
+            },
+            primitive: PrimitiveState {
+                topology: PrimitiveTopology::TriangleList,
+                strip_index_format: None,
+                front_face: FrontFace::Ccw,
+                cull_mode: None,
+                unclipped_depth: false,
+                polygon_mode: PolygonMode::Fill,
+                conservative: false,
+            },
+            depth_stencil: Some(DepthStencilState {
+                format: gfx::Texture::DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: StencilState::default(),
+                bias: DepthBiasState::default(),
+            }),
+            multisample: MultisampleState {
+                count: 1,
+                mask: !0,
+                alpha_to_coverage_enabled: false,
+            },
+            fragment: Some(FragmentState {
+                module: &shader,
+                entry_point: Some("fs_main"),
+                compilation_options: PipelineCompilationOptions::default(),
+                targets: &[Some(ColorTargetState {
+                    format: surface_config.format,
+                    blend: Some(BlendState::REPLACE),
+                    write_mask: ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+
+        Self {
+            // shader,
+            vertices,
+            indices,
+            num_indices: geometry.indices().len() as u32,
+            pipeline,
+            camera_bind_group,
+            xform_uniform,
+            xform_bind_group,
+        }
+    }
+
+    pub fn update(&mut self, scene: &SceneState, queue: &Queue) {
+        self.xform_uniform.update(scene.planet_xform(), queue);
+    }
+
+    pub fn render(&self, render_pass: &mut RenderPass) {
+        render_pass.set_pipeline(&self.pipeline);
+        render_pass.set_bind_group(0, &self.camera_bind_group, &[]);
+        render_pass.set_bind_group(1, &self.xform_bind_group, &[]);
+        render_pass.set_vertex_buffer(0, self.vertices.slice(..));
+        render_pass.set_index_buffer(self.indices.slice(..), IndexFormat::Uint32);
+        render_pass.draw_indexed(0..self.num_indices, 0, 0..1);
+    }
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, Debug, NoUninit)]
+struct OceanBufferVertex {
+    position: [f32; 3],
+    normal: [f32; 3],
+}
+
+const OBV_ATTRIBUTES: [VertexAttribute; 2] = vertex_attr_array![
+    0 => Float32x3,
+    1 => Float32x3,
+];
+
+impl OceanBufferVertex {
+    pub fn desc() -> VertexBufferLayout<'static> {
+        VertexBufferLayout {
+            array_stride: mem::size_of::<Self>() as BufferAddress,
+            step_mode: VertexStepMode::Vertex,
+            attributes: &OBV_ATTRIBUTES,
+        }
+    }
+}

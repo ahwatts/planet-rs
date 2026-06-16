@@ -11,7 +11,10 @@ use winit::window::Window;
 
 use crate::{
     application::SceneState,
-    gfx::{self, CameraUniform, TerrainRenderer, curve_renderer::CurveRenderer},
+    gfx::{
+        self, CameraUniform, TerrainRenderer, curve_renderer::CurveRenderer,
+        ocean_renderer::OceanRenderer,
+    },
 };
 
 pub struct System {
@@ -31,6 +34,7 @@ pub struct System {
 
     // App-specific stuff holding wgpu handles
     terrain_renderer: TerrainRenderer,
+    ocean_renderer: OceanRenderer,
     curve_renderer: CurveRenderer,
     // control_point_renderer: CurveControlPointRenderer,
 
@@ -107,6 +111,8 @@ impl System {
         let camera_uniform = CameraUniform::new(&device, scene.camera());
         let terrain_renderer =
             TerrainRenderer::new(&device, &surface_config, scene.terrain(), &camera_uniform);
+        let ocean_renderer =
+            OceanRenderer::new(&device, &surface_config, scene.ocean(), &camera_uniform);
         let curve_renderer = CurveRenderer::new(
             &device,
             &surface_config,
@@ -133,6 +139,7 @@ impl System {
 
             camera_uniform,
             terrain_renderer,
+            ocean_renderer,
             curve_renderer,
             // control_point_renderer,
             show_curve: false,
@@ -157,6 +164,7 @@ impl System {
     pub fn update(&mut self, scene: &SceneState) {
         self.camera_uniform.update(scene.camera(), &self.queue);
         self.terrain_renderer.update(scene, &self.queue);
+        self.ocean_renderer.update(scene, &self.queue);
     }
 
     pub fn render(&mut self) -> anyhow::Result<()> {
@@ -229,6 +237,7 @@ impl System {
             });
 
             self.terrain_renderer.render(&mut planet_render_pass);
+            self.ocean_renderer.render(&mut planet_render_pass);
         }
 
         if self.show_curve {

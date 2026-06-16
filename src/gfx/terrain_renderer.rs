@@ -7,8 +7,8 @@ use wgpu::{
     ColorWrites, DepthBiasState, DepthStencilState, Device, FragmentState, FrontFace, IndexFormat,
     MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode,
     PrimitiveState, PrimitiveTopology, Queue, RenderPass, RenderPipeline, RenderPipelineDescriptor,
-    ShaderModule, ShaderStages, StencilState, SurfaceConfiguration, VertexAttribute,
-    VertexBufferLayout, VertexState, VertexStepMode, include_wgsl,
+    ShaderStages, StencilState, SurfaceConfiguration, VertexAttribute, VertexBufferLayout,
+    VertexState, VertexStepMode, include_wgsl,
     util::{BufferInitDescriptor, DeviceExt},
     vertex_attr_array,
 };
@@ -21,14 +21,14 @@ use crate::{
 };
 
 pub struct TerrainRenderer {
-    pub shader: ShaderModule,
-    pub vertices: Buffer,
-    pub indices: Buffer,
-    pub num_indices: u32,
-    pub pipeline: RenderPipeline,
-    pub camera_bind_group: BindGroup,
-    pub xform_uniform: TransformUniform,
-    pub xform_bind_group: BindGroup,
+    // shader: ShaderModule,
+    vertices: Buffer,
+    indices: Buffer,
+    num_indices: u32,
+    pipeline: RenderPipeline,
+    camera_bind_group: BindGroup,
+    xform_uniform: TransformUniform,
+    xform_bind_group: BindGroup,
 }
 
 impl TerrainRenderer {
@@ -51,12 +51,12 @@ impl TerrainRenderer {
 
         let vertices = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Terrain vertex buffer"),
-            contents: bytemuck::cast_slice(vertices_data.as_slice()),
+            contents: bytemuck::cast_slice(&vertices_data),
             usage: BufferUsages::VERTEX,
         });
         let indices = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Terrain index buffer"),
-            contents: bytemuck::cast_slice(geometry.indices().as_slice()),
+            contents: bytemuck::cast_slice(geometry.indices()),
             usage: BufferUsages::INDEX,
         });
 
@@ -163,7 +163,7 @@ impl TerrainRenderer {
         });
 
         Self {
-            shader,
+            // shader,
             vertices,
             indices,
             num_indices: geometry.indices().len() as u32,

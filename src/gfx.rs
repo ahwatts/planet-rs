@@ -1,5 +1,6 @@
 mod camera_uniform;
 mod curve_renderer;
+mod ocean_renderer;
 mod system;
 mod terrain_renderer;
 mod texture;

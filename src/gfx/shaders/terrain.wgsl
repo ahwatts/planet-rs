@@ -1,5 +1,6 @@
 struct CameraUniform {
     view: mat4x4<f32>,
+    _view_inv: mat4x4<f32>,
     proj: mat4x4<f32>,
 }
 
@@ -40,12 +41,12 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     return out;
 }
 
+// This is the direction *to* the light source, the opposite of the
+// direction the light is traveling in.
+const light_dir = normalize(vec3<f32>(1.0, 1.0, 1.0));
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    // This is the direction *to* the light source, the opposite of the
-    // direction the light is traveling in.
-    var light_dir = normalize(vec3<f32>(1.0, 1.0, 1.0));
-
     var color = vec3<f32>(0.0, 0.0, 0.0);
     if (in.height < 2.00) {
         color = vec3<f32>(0.8, 0.7, 0.4);

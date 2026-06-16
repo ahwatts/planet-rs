@@ -26,6 +26,7 @@ use crate::{
     curves::CubicSpline,
     gfx::{CurveDisplayParams, System},
     noise::{CurvedNoise, PerlinNoise, Turbulence},
+    ocean::Ocean,
     terrain::Terrain,
     transform::Transform,
 };
@@ -33,6 +34,7 @@ use crate::{
 pub struct SceneState {
     camera: Camera,
     terrain: Terrain,
+    ocean: Ocean,
     planet_xform: Transform,
     curve: CubicSpline<f32>,
     curve_bounds: CurveDisplayParams,
@@ -65,6 +67,7 @@ impl SceneState {
                 zfar: 100.0,
             },
             terrain: Terrain::new(2.0, 6, &noise),
+            ocean: Ocean::new(1.97, 5),
             planet_xform: Transform::new(),
             last_frame: Instant::now(),
             rotating: true,
@@ -117,6 +120,10 @@ impl SceneState {
 
     pub fn terrain(&self) -> &Terrain {
         &self.terrain
+    }
+
+    pub fn ocean(&self) -> &Ocean {
+        &self.ocean
     }
 
     pub fn planet_xform(&self) -> &Transform {
