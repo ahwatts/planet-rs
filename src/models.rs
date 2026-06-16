@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{cmp, collections::HashMap};
 
 use cgmath::{BaseFloat, InnerSpace, Vector3, Zero, num_traits::NumCast};
 
@@ -36,41 +36,44 @@ impl<F: BaseFloat> PositionsAndElements<F> {
         let mut edge_map = HashMap::new();
 
         let (triangles, _) = self.elements.as_slice().as_chunks::<3>();
-        for [e1, e2, e3] in triangles {
-            let p1 = &self.positions[*e1];
-            let p2 = &self.positions[*e2];
-            let p3 = &self.positions[*e3];
+        for [el1, el2, el3] in triangles {
+            let p1 = &self.positions[*el1];
+            let p2 = &self.positions[*el2];
+            let p3 = &self.positions[*el3];
 
-            let e12: usize = *edge_map.entry((*e1, *e2)).or_insert_with(|| {
+            let edk12 = edge_key(*el1, *el2);
+            let el12: usize = *edge_map.entry(edk12).or_insert_with(|| {
                 rv.positions.push((p1 + p2) * F::from(0.5).unwrap());
                 rv.positions.len() - 1
             });
 
-            let e23: usize = *edge_map.entry((*e2, *e3)).or_insert_with(|| {
+            let edk23 = edge_key(*el2, *el3);
+            let el23: usize = *edge_map.entry(edk23).or_insert_with(|| {
                 rv.positions.push((p2 + p3) * F::from(0.5).unwrap());
                 rv.positions.len() - 1
             });
 
-            let e13: usize = *edge_map.entry((*e1, *e3)).or_insert_with(|| {
+            let edk13 = edge_key(*el1, *el3);
+            let el13: usize = *edge_map.entry(edk13).or_insert_with(|| {
                 rv.positions.push((p1 + p3) * F::from(0.5).unwrap());
                 rv.positions.len() - 1
             });
 
-            rv.elements.push(*e1);
-            rv.elements.push(e12);
-            rv.elements.push(e13);
+            rv.elements.push(*el1);
+            rv.elements.push(el12);
+            rv.elements.push(el13);
 
-            rv.elements.push(e12);
-            rv.elements.push(*e2);
-            rv.elements.push(e23);
+            rv.elements.push(el12);
+            rv.elements.push(*el2);
+            rv.elements.push(el23);
 
-            rv.elements.push(e13);
-            rv.elements.push(e12);
-            rv.elements.push(e23);
+            rv.elements.push(el13);
+            rv.elements.push(el12);
+            rv.elements.push(el23);
 
-            rv.elements.push(e13);
-            rv.elements.push(e23);
-            rv.elements.push(*e3);
+            rv.elements.push(el13);
+            rv.elements.push(el23);
+            rv.elements.push(*el3);
         }
 
         rv
@@ -201,3 +204,7 @@ pub const ICOSAHEDRON_ELEMS: &[usize] = &[
     5, 2, 11,
     11, 2, 3,
 ];
+
+fn edge_key(el1: usize, el2: usize) -> (usize, usize) {
+    (cmp::min(el1, el2), cmp::max(el1, el2))
+}
