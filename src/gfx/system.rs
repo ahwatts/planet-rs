@@ -36,6 +36,7 @@ pub struct System {
 
     // Other app-specifc stuff (Uniforms)
     camera_uniform: CameraUniform,
+    show_curve: bool,
 
     max_tex_dimension: u32,
 }
@@ -134,6 +135,9 @@ impl System {
             terrain_renderer,
             curve_renderer,
             // control_point_renderer,
+
+            show_curve: false,
+            
             max_tex_dimension,
         })
     }
@@ -228,7 +232,7 @@ impl System {
             self.terrain_renderer.render(&mut planet_render_pass);
         }
 
-        {
+        if self.show_curve {
             let mut curve_render_pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 label: Some("Curve render pass"),
                 color_attachments: &[Some(RenderPassColorAttachment {
@@ -257,5 +261,9 @@ impl System {
 
     pub fn window(&self) -> Arc<Window> {
         self.window.clone()
+    }
+
+    pub fn toggle_curve_display(&mut self) {
+        self.show_curve = !self.show_curve;
     }
 }

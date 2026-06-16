@@ -176,6 +176,7 @@ impl ApplicationState {
             (KeyCode::ArrowUp, true) => self.scene.move_camera_latitude(-1),
             (KeyCode::Home, true) => self.scene.reset_camera(),
             (KeyCode::KeyH, true) => self.scene.reset_camera(),
+            (KeyCode::KeyC, true) => self.gfx.toggle_curve_display(),
             _ => {
                 debug!("Key pressed: {:?} is_pressed: {}", code, is_pressed);
             }
