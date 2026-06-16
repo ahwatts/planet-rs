@@ -8,8 +8,9 @@ use wgpu::{
     MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode,
     PrimitiveState, PrimitiveTopology, Queue, RenderPass, RenderPipeline, RenderPipelineDescriptor,
     ShaderModule, ShaderStages, StencilState, SurfaceConfiguration, VertexAttribute,
-    VertexBufferLayout, VertexFormat, VertexState, VertexStepMode, include_wgsl,
+    VertexBufferLayout, VertexState, VertexStepMode, include_wgsl,
     util::{BufferInitDescriptor, DeviceExt},
+    vertex_attr_array,
 };
 
 use crate::{
@@ -194,25 +195,17 @@ struct TerrainBufferVertex {
     normal: [f32; 3],
 }
 
+const TBV_ATTRIBUTES: [VertexAttribute; 2] = vertex_attr_array![
+    0 => Float32x3,
+    1 => Float32x3,
+];
+
 impl TerrainBufferVertex {
     pub fn desc() -> VertexBufferLayout<'static> {
         VertexBufferLayout {
             array_stride: mem::size_of::<Self>() as BufferAddress,
             step_mode: VertexStepMode::Vertex,
-            attributes: &[
-                // position
-                VertexAttribute {
-                    format: VertexFormat::Float32x3,
-                    offset: mem::offset_of!(Self, position) as u64,
-                    shader_location: 0,
-                },
-                // normal
-                VertexAttribute {
-                    format: VertexFormat::Float32x3,
-                    offset: mem::offset_of!(Self, normal) as u64,
-                    shader_location: 1,
-                },
-            ],
+            attributes: &TBV_ATTRIBUTES,
         }
     }
 }

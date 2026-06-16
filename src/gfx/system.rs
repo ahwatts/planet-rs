@@ -135,9 +135,8 @@ impl System {
             terrain_renderer,
             curve_renderer,
             // control_point_renderer,
-
             show_curve: false,
-            
+
             max_tex_dimension,
         })
     }
