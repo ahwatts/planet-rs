@@ -40,7 +40,7 @@ impl Camera {
         cam_dir = Quaternion::from_axis_angle(horizontal, dphi.into()) * cam_dir;
 
         let angle = cam_dir.dot(unit_y);
-        if angle > 0.99863 || angle < -0.99863 {
+        if !(-0.99863..=0.99863).contains(&angle) {
             cam_dir = Quaternion::from_axis_angle(horizontal, -(dphi.into())) * cam_dir;
         }
 

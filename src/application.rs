@@ -6,8 +6,6 @@ use cgmath::{Deg, InnerSpace, Quaternion, Rotation3, Vector3};
 use tracing::{debug, error};
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
-#[cfg(not(target_arch = "wasm32"))]
-use winit::event::ElementState;
 #[cfg(target_arch = "wasm32")]
 use winit::event_loop::{EventLoop, EventLoopProxy};
 use winit::{
@@ -17,12 +15,17 @@ use winit::{
     keyboard::{KeyCode, PhysicalKey},
     window::Window,
 };
+#[cfg(not(target_arch = "wasm32"))]
+use winit::{
+    dpi::{LogicalSize, Size},
+    event::ElementState,
+};
 
 use crate::{
     camera::Camera,
     curves::CubicSpline,
     gfx::{CurveDisplayParams, System},
-    noise::{PerlinNoise, Turbulence},
+    noise::{CurvedNoise, PerlinNoise, Turbulence},
     terrain::Terrain,
     transform::Transform,
 };
@@ -39,7 +42,6 @@ pub struct SceneState {
 
 impl SceneState {
     pub fn new(width: u32, height: u32) -> Self {
-        let noise = Turbulence::new(PerlinNoise::<_, 256>::new(), 3);
         let curve = CubicSpline::new()
             .add_control_point(-1.0, -1.0)
             .add_control_point(-0.5, -0.5)
@@ -47,6 +49,10 @@ impl SceneState {
             .add_control_point(0.6, 0.6)
             .add_control_point(0.9, 1.1)
             .add_control_point(1.0, 1.1);
+
+        let noise = PerlinNoise::<_, 256>::new();
+        let noise = Turbulence::new(noise, 4);
+        let noise = CurvedNoise::new(noise, curve.clone());
 
         Self {
             camera: Camera {
@@ -146,6 +152,7 @@ impl ApplicationState {
     }
 
     pub fn handle_event(&mut self, event: WindowEvent) {
+        #[allow(clippy::single_match)]
         match event {
             WindowEvent::KeyboardInput {
                 event:
@@ -222,6 +229,14 @@ impl ApplicationHandler<ApplicationState> for Application {
             let canvas = document.get_element_by_id(CANVAS_ID).unwrap_throw();
             let html_canvas_element = canvas.unchecked_into();
             window_attributes = window_attributes.with_canvas(Some(html_canvas_element));
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            window_attributes = window_attributes.with_inner_size(Size::Logical(LogicalSize {
+                width: 1024.0,
+                height: 768.0,
+            }));
         }
 
         let window = Arc::new(event_loop.create_window(window_attributes).unwrap());

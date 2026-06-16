@@ -10,9 +10,32 @@ use rand::{
     seq::SliceRandom,
 };
 
+use crate::curves::CubicSpline;
+
 pub trait NoiseFunction<T: BaseFloat> {
     fn noise2d(&self, x: T, y: T) -> T;
     fn noise3d(&self, x: T, y: T, z: T) -> T;
+}
+
+pub struct CurvedNoise<T: BaseFloat, F: NoiseFunction<T>> {
+    base: F,
+    curve: CubicSpline<T>,
+}
+
+impl<T: BaseFloat, F: NoiseFunction<T>> CurvedNoise<T, F> {
+    pub fn new(base: F, curve: CubicSpline<T>) -> Self {
+        Self { base, curve }
+    }
+}
+
+impl<T: BaseFloat + Default, F: NoiseFunction<T>> NoiseFunction<T> for CurvedNoise<T, F> {
+    fn noise2d(&self, x: T, y: T) -> T {
+        self.curve.evaluate(self.base.noise2d(x, y))
+    }
+
+    fn noise3d(&self, x: T, y: T, z: T) -> T {
+        self.curve.evaluate(self.base.noise3d(x, y, z))
+    }
 }
 
 pub struct Turbulence<T: BaseFloat, F: NoiseFunction<T>> {

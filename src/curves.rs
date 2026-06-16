@@ -99,7 +99,7 @@ impl<T: BaseFloat + Default> CubicSpline<T> {
         let mut b = vec![T::zero(); n];
 
         for (i, v) in self.control_points.windows(2).enumerate() {
-            let p = v.get(0).unwrap();
+            let p = v.first().unwrap();
             let np = v.get(1).unwrap();
             let hh = np.0 - p.0;
             h[i] = hh;
@@ -122,7 +122,7 @@ impl<T: BaseFloat + Default> CubicSpline<T> {
         self.coeffs[n] = T::zero();
 
         if n > 1 {
-            for i in (1..=(n-1)).rev() {
+            for i in (1..=(n - 1)).rev() {
                 self.coeffs[i] = (v[i] - h[i] * self.coeffs[i + 1]) / u[i];
             }
         }

@@ -72,7 +72,7 @@ impl CurveRenderer {
 
         let thickness = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Curve thickness uniform buffer"),
-            contents: &bytemuck::cast_slice(&[params.thickness]),
+            contents: bytemuck::cast_slice(&[params.thickness]),
             usage: BufferUsages::UNIFORM,
         });
 
@@ -201,7 +201,7 @@ impl CurveRenderer {
         let domain = params.max_x - params.min_x;
         let range = params.max_y - params.min_y;
         let h = domain / ((params.num_points as f32) - 1.0);
-        
+
         (0..params.num_points)
             .flat_map(|i| {
                 let x = params.min_x + (i as f32) * h;
@@ -209,11 +209,11 @@ impl CurveRenderer {
                 let nx = params.min_x + ((i + 1) as f32) * h;
                 let ny = curve.evaluate(nx);
 
-                let clip_x = 1.8*(x - params.min_x)/domain - 0.9;
-                let clip_y = 0.9*(y - params.min_y)/range - 0.9;
+                let clip_x = 1.8 * (x - params.min_x) / domain - 0.9;
+                let clip_y = 0.9 * (y - params.min_y) / range - 0.9;
 
-                let clip_nx = 1.8*(nx - params.min_x)/domain - 0.9;
-                let clip_ny = 0.9*(ny - params.min_y)/range - 0.9;
+                let clip_nx = 1.8 * (nx - params.min_x) / domain - 0.9;
+                let clip_ny = 0.9 * (ny - params.min_y) / range - 0.9;
 
                 let pi = vec2(clip_x, clip_y);
                 let ni = vec2(clip_nx, clip_ny);
