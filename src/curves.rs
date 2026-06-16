@@ -98,11 +98,12 @@ impl<T: BaseFloat + Default> CubicSpline<T> {
         // b is the unit y-distance between successive control points.
         let mut b = vec![T::zero(); n];
 
-        for v in self.control_points.windows(2) {
+        for (i, v) in self.control_points.windows(2).enumerate() {
             let p = v.get(0).unwrap();
             let np = v.get(1).unwrap();
-            h.push(np.0 - p.0);
-            b.push((np.1 - p.1) / *h.last().unwrap());
+            let hh = np.0 - p.0;
+            h[i] = hh;
+            b[i] = (np.1 - p.1) / hh;
         }
 
         let mut u = vec![T::zero(); n];
@@ -121,7 +122,7 @@ impl<T: BaseFloat + Default> CubicSpline<T> {
         self.coeffs[n] = T::zero();
 
         if n > 1 {
-            for i in (n - 1)..0 {
+            for i in (1..=(n-1)).rev() {
                 self.coeffs[i] = (v[i] - h[i] * self.coeffs[i + 1]) / u[i];
             }
         }

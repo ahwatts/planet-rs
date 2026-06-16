@@ -44,9 +44,9 @@ impl SceneState {
             .add_control_point(-1.0, -1.0)
             .add_control_point(-0.5, -0.5)
             .add_control_point(0.0, -0.1)
-            .add_control_point(0.5, 0.8)
-            .add_control_point(0.75, 1.2)
-            .add_control_point(1.0, 1.2);
+            .add_control_point(0.6, 0.6)
+            .add_control_point(0.9, 1.1)
+            .add_control_point(1.0, 1.1);
 
         Self {
             camera: Camera {
@@ -64,10 +64,10 @@ impl SceneState {
             rotating: true,
             curve,
             curve_bounds: CurveDisplayParams {
-                min_x: -1.1,
-                max_x: 1.1,
-                min_y: -1.1,
-                max_y: 1.3,
+                min_x: -1.0,
+                max_x: 1.0,
+                min_y: -1.0,
+                max_y: 1.0,
                 num_points: 1000,
                 thickness: 0.01,
             },
