@@ -55,9 +55,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let ambient_color = ocean_color;
     let diffuse_color = ocean_color * dot(in.normal, light_dir);
 
+    var specular_color = vec3<f32>(0.0, 0.0, 0.0);
     let reflected = normalize(reflect(-light_dir, in.normal));
-    let specular = pow(dot(reflected, in.eye_dir), specular_pow);
-    let specular_color = specular * base_specular_color;
+    let specular_cos = dot(reflected, in.eye_dir);
+    if specular_cos > 0 {
+        specular_color = pow(specular_cos, specular_pow) * base_specular_color;
+    }
 
     return vec4<f32>(
         0.1*ambient_color + 0.9*diffuse_color + 0.5*specular_color,
