@@ -52,6 +52,10 @@ const light_dir = normalize(vec3<f32>(1.0, 1.0, 1.0));
 // Wikipedia:
 //
 // ((x + 0.055)/1.055)^2.44
+//
+// For completeness, the inverse function is:
+//
+// 1.055*x^(1.0/2.4) - 0.055
 
 // const beach_color = vec3<f32>(0.8, 0.7, 0.4);
 const beach_color = vec3<f32>(0.604, 0.448, 0.133);
