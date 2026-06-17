@@ -28,8 +28,20 @@ var<uniform> model: TransformUniform;
 // This is the direction *to* the light source, the opposite of the
 // direction the light is traveling in.
 const light_dir = normalize(vec3<f32>(1.0, 1.0, 1.0));
-const ocean_color = vec3<f32>(0.2, 0.3, 0.6);
-const base_specular_color = vec3<f32>(0.5, 0.5, 1.0);
+
+// I probably don't understand linear color and sRGB. What I do know is that 
+// the colors here appear washed out and too bright when we see them on the 
+// screen. So here I pretend the colors I'm specifying (commented) are sRGB, 
+// and convert them to "linear" (uncommented) based on the function from 
+// Wikipedia:
+//
+// ((x + 0.055)/1.055)^2.44
+
+// const ocean_color = vec3<f32>(0.2, 0.3, 0.6);
+const ocean_color = vec3<f32>(0.0331, 0.0732, 0.319);
+// const base_specular_color = vec3<f32>(0.5, 0.5, 1.0);
+const base_specular_color = vec3<f32>(0.214, 0.214, 1.0);
+
 const specular_pow = 40.0;
 
 @vertex

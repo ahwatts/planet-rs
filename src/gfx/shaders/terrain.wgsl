@@ -45,18 +45,36 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 // direction the light is traveling in.
 const light_dir = normalize(vec3<f32>(1.0, 1.0, 1.0));
 
+// I probably don't understand linear color and sRGB. What I do know is that 
+// the colors here appear washed out and too bright when we see them on the 
+// screen. So here I pretend the colors I'm specifying (commented) are sRGB, 
+// and convert them to "linear" (uncommented) based on the function from 
+// Wikipedia:
+//
+// ((x + 0.055)/1.055)^2.44
+
+// const beach_color = vec3<f32>(0.8, 0.7, 0.4);
+const beach_color = vec3<f32>(0.604, 0.448, 0.133);
+// const land_color = vec3<f32>(0.2, 0.6, 0.2);
+const land_color = vec3<f32>(0.0331, 0.319, 0.0331);
+// const mountain_color = vec3<f32>(0.5, 0.4, 0.3);
+const mountain_color = vec3<f32>(0.214, 0.133, 0.0732);
+// const peak_color = vec3<f32>(0.8, 0.8, 0.8);
+const peak_color = vec3<f32>(0.604, 0.604, 0.604);
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var color = vec3<f32>(0.0, 0.0, 0.0);
     if (in.height < 2.00) {
-        color = vec3<f32>(0.8, 0.7, 0.4);
+        color = beach_color;
     } else if (in.height < 2.08) {
-        color = vec3<f32>(0.2, 0.6, 0.2);
+        color = land_color;
     } else if (in.height < 2.15) {
-        color = vec3<f32>(0.5, 0.4, 0.3);
+        color = mountain_color;
     } else {
-        color = vec3<f32>(0.8, 0.8, 0.8);
+        color = peak_color;
     }
+    let ambient_color = color;
 
     // No specular highlight for the terrain. Just an ambient and a diffuse
     // term.
@@ -79,6 +97,5 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // }
     // diffuse_color = clamp(diffuse_color, 0.0, 1.0);
 
-    // return vec4<f32>(0.1*ambient_color /* + 0.9*diffuse_color */, 1.0);
-    return vec4<f32>(0.2 * color + 0.8 * diffuse_color, 1.0);
+    return vec4<f32>(0.2*ambient_color + 0.8*diffuse_color, 1.0);
 }
