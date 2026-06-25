@@ -7,11 +7,11 @@ use cgmath::{InnerSpace, ortho, vec2};
 use wgpu::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BindingType, BlendState, Buffer, BufferAddress, BufferBindingType,
-    BufferUsages, ColorTargetState, ColorWrites, Device, FragmentState, MultisampleState,
-    PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode, PrimitiveState,
-    PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor, ShaderStages,
-    SurfaceConfiguration, VertexAttribute, VertexBufferLayout, VertexState, VertexStepMode,
-    include_wgsl,
+    BufferUsages, ColorTargetState, ColorWrites, Device, FragmentState, FrontFace,
+    MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor, PolygonMode,
+    PrimitiveState, PrimitiveTopology, RenderPass, RenderPipeline, RenderPipelineDescriptor,
+    ShaderStages, SurfaceConfiguration, VertexAttribute, VertexBufferLayout, VertexState,
+    VertexStepMode, include_wgsl,
     util::{BufferInitDescriptor, DeviceExt},
     vertex_attr_array,
 };
@@ -147,7 +147,7 @@ impl CurveRenderer {
             primitive: PrimitiveState {
                 topology: PrimitiveTopology::TriangleStrip,
                 strip_index_format: None,
-                front_face: wgpu::FrontFace::Ccw,
+                front_face: FrontFace::Ccw,
                 cull_mode: None,
                 unclipped_depth: false,
                 polygon_mode: PolygonMode::Fill,
@@ -320,7 +320,7 @@ impl CurveRenderer {
 //             primitive: PrimitiveState {
 //                 topology: PrimitiveTopology::PointList,
 //                 strip_index_format: None,
-//                 front_face: wgpu::FrontFace::Ccw,
+//                 front_face: FrontFace::Ccw,
 //                 cull_mode: None,
 //                 unclipped_depth: false,
 //                 polygon_mode: PolygonMode::Fill,

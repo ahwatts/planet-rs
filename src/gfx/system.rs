@@ -1,5 +1,6 @@
 use std::{cmp::min, iter, sync::Arc};
 
+use cgmath::point3;
 use wgpu::{
     Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor,
     ExperimentalFeatures, Features, Instance, InstanceDescriptor, Limits, LoadOp, Operations,
@@ -12,8 +13,8 @@ use winit::window::Window;
 use crate::{
     application::SceneState,
     gfx::{
-        self, CameraUniform, TerrainRenderer, curve_renderer::CurveRenderer,
-        ocean_renderer::OceanRenderer,
+        self, CameraUniform, TerrainRenderer, atmosphere_renderer::AtmosphereRenderer,
+        curve_renderer::CurveRenderer, ocean_renderer::OceanRenderer,
     },
 };
 
@@ -35,6 +36,7 @@ pub struct System {
     // App-specific stuff holding wgpu handles
     terrain_renderer: TerrainRenderer,
     ocean_renderer: OceanRenderer,
+    atmosphere_renderer: AtmosphereRenderer,
     curve_renderer: CurveRenderer,
     // control_point_renderer: CurveControlPointRenderer,
 
@@ -113,6 +115,14 @@ impl System {
             TerrainRenderer::new(&device, &surface_config, scene.terrain(), &camera_uniform);
         let ocean_renderer =
             OceanRenderer::new(&device, &surface_config, scene.ocean(), &camera_uniform);
+        let atmosphere_renderer = AtmosphereRenderer::new(
+            &device,
+            &surface_config,
+            &point3(0.0, 0.0, 0.0),
+            1.0,
+            10,
+            &camera_uniform,
+        );
         let curve_renderer = CurveRenderer::new(
             &device,
             &surface_config,
@@ -140,6 +150,7 @@ impl System {
             camera_uniform,
             terrain_renderer,
             ocean_renderer,
+            atmosphere_renderer,
             curve_renderer,
             // control_point_renderer,
             show_curve: false,
@@ -238,6 +249,7 @@ impl System {
 
             self.terrain_renderer.render(&mut planet_render_pass);
             self.ocean_renderer.render(&mut planet_render_pass);
+            // self.atmosphere_renderer.render(&mut planet_render_pass);
         }
 
         if self.show_curve {
