@@ -1,12 +1,13 @@
-use std::{f32::consts::PI, mem};
+#![allow(unused)]
 
-use cgmath::Point3;
+use std::mem;
+
 use wgpu::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor,
     BindGroupLayoutEntry, BlendState, Buffer, BufferAddress, BufferUsages, ColorTargetState,
     ColorWrites, CompareFunction, DepthBiasState, DepthStencilState, Device, FragmentState,
     FrontFace, IndexFormat, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-    PolygonMode, PrimitiveState, PrimitiveTopology, RenderPass, RenderPipeline,
+    PolygonMode, PrimitiveState, PrimitiveTopology, Queue, RenderPass, RenderPipeline,
     RenderPipelineDescriptor, ShaderStages, StencilState, SurfaceConfiguration, VertexBufferLayout,
     VertexState, VertexStepMode, include_wgsl,
     util::{BufferInitDescriptor, DeviceExt},
@@ -14,7 +15,9 @@ use wgpu::{
 };
 
 use crate::{
+    application::SceneState,
     gfx::{self, CameraUniform, TransformUniform},
+    models::icosphere,
     transform::Transform,
 };
 
@@ -32,25 +35,20 @@ impl AtmosphereRenderer {
     pub fn new(
         device: &Device,
         surface_config: &SurfaceConfiguration,
-        center: &Point3<f32>,
         radius: f32,
-        slices: u32,
         camera: &CameraUniform,
     ) -> Self {
-        let mut vertex_data: Vec<[f32; 2]> = vec![[0.0, 0.0]];
-        let mut index_data: Vec<u32> = vec![];
-        for i in 0..=slices {
-            let angle = 2.0 * PI * (i as f32) / (slices as f32);
-            vertex_data.push([angle.cos(), angle.sin()]);
-            if i >= 2 {
-                index_data.push(0);
-                index_data.push(i);
-                index_data.push(i - 1);
-            }
-        }
-        index_data.push(0);
-        index_data.push(1);
-        index_data.push(slices);
+        let sphere_data = icosphere(radius, 2);
+        let vertex_data = sphere_data
+            .positions
+            .iter()
+            .map(|v| [v.x, v.y, v.z])
+            .collect::<Vec<_>>();
+        let index_data = sphere_data
+            .elements
+            .iter()
+            .map(|&e| e as u32)
+            .collect::<Vec<_>>();
 
         let vertices = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Atmosphere vertex buffer"),
@@ -131,9 +129,9 @@ impl AtmosphereRenderer {
                 entry_point: Some("vs_main"),
                 compilation_options: PipelineCompilationOptions::default(),
                 buffers: &[VertexBufferLayout {
-                    array_stride: mem::size_of::<[f32; 2]>() as BufferAddress,
+                    array_stride: mem::size_of::<[f32; 3]>() as BufferAddress,
                     step_mode: VertexStepMode::Vertex,
-                    attributes: &vertex_attr_array![0 => Float32x2],
+                    attributes: &vertex_attr_array![0 => Float32x3],
                 }],
             },
             primitive: PrimitiveState {
@@ -163,7 +161,7 @@ impl AtmosphereRenderer {
                 compilation_options: PipelineCompilationOptions::default(),
                 targets: &[Some(ColorTargetState {
                     format: surface_config.format,
-                    blend: Some(BlendState::REPLACE),
+                    blend: Some(BlendState::ALPHA_BLENDING),
                     write_mask: ColorWrites::ALL,
                 })],
             }),
@@ -180,6 +178,10 @@ impl AtmosphereRenderer {
             camera_bind_group,
             xform_bind_group,
         }
+    }
+
+    pub fn update(&mut self, scene: &SceneState, queue: &Queue) {
+        self.xform_uniform.update(scene.planet_xform(), queue);
     }
 
     pub fn render(&self, render_pass: &mut RenderPass) {

@@ -1,6 +1,5 @@
 use std::{cmp::min, iter, sync::Arc};
 
-use cgmath::point3;
 use wgpu::{
     Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor,
     ExperimentalFeatures, Features, Instance, InstanceDescriptor, Limits, LoadOp, Operations,
@@ -118,9 +117,7 @@ impl System {
         let atmosphere_renderer = AtmosphereRenderer::new(
             &device,
             &surface_config,
-            &point3(0.0, 0.0, 0.0),
-            1.0,
-            10,
+            2.2,
             &camera_uniform,
         );
         let curve_renderer = CurveRenderer::new(
@@ -176,6 +173,7 @@ impl System {
         self.camera_uniform.update(scene.camera(), &self.queue);
         self.terrain_renderer.update(scene, &self.queue);
         self.ocean_renderer.update(scene, &self.queue);
+        self.atmosphere_renderer.update(scene, &self.queue);
     }
 
     pub fn render(&mut self) -> anyhow::Result<()> {
