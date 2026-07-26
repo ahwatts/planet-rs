@@ -247,7 +247,7 @@ impl System {
 
             self.terrain_renderer.render(&mut planet_render_pass);
             self.ocean_renderer.render(&mut planet_render_pass);
-            // self.atmosphere_renderer.render(&mut planet_render_pass);
+            self.atmosphere_renderer.render(&mut planet_render_pass);
         }
 
         if self.show_curve {

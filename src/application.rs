@@ -49,8 +49,8 @@ impl SceneState {
             .add_control_point(-0.5, -0.5)
             .add_control_point(0.0, -0.1)
             .add_control_point(0.6, 0.6)
-            .add_control_point(0.9, 1.1)
-            .add_control_point(1.0, 1.1);
+            .add_control_point(0.9, 0.9)
+            .add_control_point(1.0, 0.9);
 
         let noise = PerlinNoise::<_, 256>::new();
         let noise = Turbulence::new(noise, 4);

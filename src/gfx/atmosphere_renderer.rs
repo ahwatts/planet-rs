@@ -38,7 +38,7 @@ impl AtmosphereRenderer {
         radius: f32,
         camera: &CameraUniform,
     ) -> Self {
-        let sphere_data = icosphere(radius, 2);
+        let sphere_data = icosphere(radius, 3);
         let vertex_data = sphere_data
             .positions
             .iter()
@@ -138,14 +138,14 @@ impl AtmosphereRenderer {
                 topology: PrimitiveTopology::TriangleList,
                 strip_index_format: None,
                 front_face: FrontFace::Ccw,
-                cull_mode: None,
+                cull_mode: None, // Some(wgpu::Face::Back),
                 unclipped_depth: false,
                 polygon_mode: PolygonMode::Fill,
                 conservative: false,
             },
             depth_stencil: Some(DepthStencilState {
                 format: gfx::Texture::DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
+                depth_write_enabled: Some(false),
                 depth_compare: Some(CompareFunction::Less),
                 stencil: StencilState::default(),
                 bias: DepthBiasState::default(),

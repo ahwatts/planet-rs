@@ -24,10 +24,8 @@ struct VertexOutput {
 fn vs_main(@location(0) in: vec3<f32>) -> VertexOutput {
     var out: VertexOutput;
 
-    let wld_vert_pos4 = camera.view * model.model * vec4<f32>(in, 1.0);
-    let wld_vert_pos = wld_vert_pos4.xyz / wld_vert_pos4.w;
-    let wld_eye_pos4 = camera.view_inv * vec4<f32>(0.0, 0.0, 0.0, 1.0);
-    let wld_eye_pos = wld_eye_pos4.xyz / wld_eye_pos4.w;
+    let eye_vert_pos4 = camera.view * model.model * vec4<f32>(in, 1.0);
+    let eye_vert_pos = eye_vert_pos4.xyz / eye_vert_pos4.w;
 
     var normal_matrix = mat3x3<f32>(
         model.model[0].xyz,
@@ -40,17 +38,15 @@ fn vs_main(@location(0) in: vec3<f32>) -> VertexOutput {
         camera.view[2].xyz,
     ) * normal_matrix;
 
-    out.position = camera.proj * wld_vert_pos4;
+    out.position = camera.proj * eye_vert_pos4;
     out.normal = normalize(normal_matrix * in);
-    out.eye_dir = normalize(wld_eye_pos - wld_vert_pos);
+    out.eye_dir = normalize(-eye_vert_pos);
 
     return out;
 }
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let dot = abs(dot(in.normal, in.eye_dir));
-    // return vec4<f32>(0.0, 0.0, 1.0, dot);
-    return vec4<f32>(abs(in.normal.x), abs(in.normal.y), abs(in.normal.z), dot);
-    // return vec4<f32>(abs(in.eye_dir.x), abs(in.eye_dir.y), abs(in.eye_dir.z), 1.0);
+    let dot = clamp(abs(dot(in.normal, in.eye_dir)), 0.0, 1.0);
+    return vec4<f32>(0.7, 0.7, 0.7, pow(1.0 - dot, 6.0));
 }
