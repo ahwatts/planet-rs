@@ -22,31 +22,43 @@ struct VertexOutput {
 
 @vertex
 fn vs_main(@location(0) in: vec3<f32>) -> VertexOutput {
-    var out: VertexOutput;
+    // Calculate the vertex and the eye's position in world (scene) coordinates.
+    let wld_vert_pos4 = model.model * vec4<f32>(in, 1.0);
+    let wld_vert_pos = wld_vert_pos4.xyz / wld_vert_pos4.w;
+    let wld_eye_pos4 = camera.view_inv * vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    let wld_eye_pos = wld_eye_pos4.xyz / wld_eye_pos4.w;
 
-    let eye_vert_pos4 = camera.view * model.model * vec4<f32>(in, 1.0);
-    let eye_vert_pos = eye_vert_pos4.xyz / eye_vert_pos4.w;
-
-    var normal_matrix = mat3x3<f32>(
+    // Build the matrix to transform the vertex normal. Ordinarly this would be
+    // the inverse transpose of the (upper 3x3 of the) model matrix, but in the
+    // abscence of nonuniform scaling, the inverse and transpose operations
+    // cancel one another out.
+    let normal_matrix = mat3x3<f32>(
         model.model[0].xyz,
         model.model[1].xyz,
         model.model[2].xyz
     );
-    normal_matrix = mat3x3<f32>(
-        camera.view[0].xyz,
-        camera.view[1].xyz,
-        camera.view[2].xyz,
-    ) * normal_matrix;
 
-    out.position = camera.proj * eye_vert_pos4;
+    // Compute our outputs.
+    var out: VertexOutput;
+    out.position = camera.proj * camera.view * wld_vert_pos4;
     out.normal = normalize(normal_matrix * in);
-    out.eye_dir = normalize(-eye_vert_pos);
-
+    out.eye_dir = normalize(wld_eye_pos - wld_vert_pos);
     return out;
 }
 
+// This is the direction *to* the light source (in world / scene coordinates),
+// the opposite of the direction the light is traveling in.
+const light_dir = normalize(vec3<f32>(1.0, 1.0, 1.0));
+
+// The color of the atmosphere, a light gray.
+const atmos_color = vec3<f32>(0.7, 0.7, 0.7);
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let dot = clamp(abs(dot(in.normal, in.eye_dir)), 0.0, 1.0);
-    return vec4<f32>(0.7, 0.7, 0.7, pow(1.0 - dot, 6.0));
+    let eye_dot = clamp(abs(dot(in.normal, in.eye_dir)), 0.0, 1.0);
+    let diffuse_coeff = clamp(dot(in.normal, light_dir), 0.025, 1.0);
+    return vec4<f32>(
+        atmos_color * diffuse_coeff,
+        pow(1.0 - eye_dot, 6.0)
+    );
 }

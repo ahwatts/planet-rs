@@ -117,7 +117,7 @@ impl System {
         let atmosphere_renderer = AtmosphereRenderer::new(
             &device,
             &surface_config,
-            2.2,
+            2.25,
             &camera_uniform,
         );
         let curve_renderer = CurveRenderer::new(
