@@ -72,7 +72,7 @@ impl CurveRenderer {
 
         let thickness = device.create_buffer_init(&BufferInitDescriptor {
             label: Some("Curve thickness uniform buffer"),
-            contents: bytemuck::cast_slice(&[params.thickness]),
+            contents: bytemuck::cast_slice(&[params.thickness, 0.0, 0.0, 0.0]),
             usage: BufferUsages::UNIFORM,
         });
 

@@ -12,16 +12,23 @@ struct VertexOutput {
     @location(0) miter: f32,
 }
 
+struct ThicknessUniform {
+    thickness: f32,
+    p1: f32,
+    p2: f32,
+    p3: f32,
+}
+
 @group(0) @binding(0)
 var<uniform> projection: mat4x4<f32>;
 
 @group(1) @binding(0)
-var<uniform> thickness: f32;
+var<uniform> thickness: ThicknessUniform;
 
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
-    let pos = in.position.xy + vec2<f32>(in.normal * thickness / 2.0 * in.miter);
+    let pos = in.position.xy + vec2<f32>(in.normal * thickness.thickness / 2.0 * in.miter);
     out.position = projection * vec4<f32>(pos, 0.0, 1.0);
     out.miter = in.miter;
     return out;
