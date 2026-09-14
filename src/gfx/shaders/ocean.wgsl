@@ -52,14 +52,14 @@ const specular_pow = 40.0;
 fn vs_main(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
 
-    let wld_vert_pos4 = camera.view * model.model * vec4<f32>(in.position, 1.0);
+    let wld_vert_pos4 = model.model * vec4<f32>(in.position, 1.0);
     let wld_vert_pos = wld_vert_pos4.xyz / wld_vert_pos4.w;
     let wld_eye_pos4 = camera.view_inv * vec4<f32>(0.0, 0.0, 0.0, 1.0);
     let wld_eye_pos = wld_eye_pos4.xyz / wld_eye_pos4.w;
 
     let normal_matrix = mat3x3<f32>(model.model[0].xyz, model.model[1].xyz, model.model[2].xyz);
 
-    out.position = camera.proj * wld_vert_pos4;
+    out.position = camera.proj * camera.view * wld_vert_pos4;
     out.normal = normalize(normal_matrix * in.normal);
     out.eye_dir = normalize(wld_eye_pos - wld_vert_pos);
 
@@ -69,11 +69,16 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let ambient_color = ocean_color;
-    let diffuse_color = ocean_color * dot(in.normal, light_dir);
-
+    var diffuse_color = vec3<f32>(0.0, 0.0, 0.0);
     var specular_color = vec3<f32>(0.0, 0.0, 0.0);
-    let reflected = normalize(reflect(-light_dir, in.normal));
-    let specular_cos = dot(reflected, in.eye_dir);
+
+    let diffuse_cos = dot(in.normal, light_dir);
+    if diffuse_cos > 0.0 {
+        diffuse_color = ocean_color * diffuse_cos;
+    }
+
+    let reflected = reflect(-light_dir, in.normal);
+    let specular_cos = clamp(dot(reflected, in.eye_dir), 0.0, 1.0);
     if specular_cos > 0 {
         specular_color = pow(specular_cos, specular_pow) * base_specular_color;
     }
