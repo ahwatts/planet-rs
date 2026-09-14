@@ -91,7 +91,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     //     }
     // }
 
-    let diffuse_color = color * dot(in.normal, light_dir);
+    let diffuse_cos = dot(in.normal, light_dir);
+    var diffuse_color = vec3<f32>(0.0, 0.0, 0.0);
+    if diffuse_cos > 0.0 {
+        diffuse_color = color * diffuse_cos;
+    }
 
     // vec3 diffuse_color = vec3(0.0, 0.0, 0.0);
     // for (int i = 0; i < MAX_LIGHTS; ++i) {
@@ -101,5 +105,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // }
     // diffuse_color = clamp(diffuse_color, 0.0, 1.0);
 
-    return vec4<f32>(0.2*ambient_color + 0.8*diffuse_color, 1.0);
+    return vec4<f32>(
+        clamp(
+            0.01*ambient_color + 0.99*diffuse_color,
+            vec3<f32>(0.0, 0.0, 0.0),
+            vec3<f32>(1.0, 1.0, 1.0)
+        ),
+        1.0
+    );
 }

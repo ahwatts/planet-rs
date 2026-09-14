@@ -84,7 +84,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     return vec4<f32>(
-        0.1*ambient_color + 0.9*diffuse_color + 0.5*specular_color,
+        clamp(
+            0.01*ambient_color + 0.99*diffuse_color + 0.5*specular_color,
+            vec3<f32>(0.0, 0.0, 0.0),
+            vec3<f32>(1.0, 1.0, 1.0)
+        ),
         1.0
     );
 }
