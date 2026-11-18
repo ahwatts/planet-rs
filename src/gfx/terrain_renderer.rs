@@ -126,7 +126,7 @@ impl TerrainRenderer {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 compilation_options: PipelineCompilationOptions::default(),
-                buffers: &[TerrainBufferVertex::desc()],
+                buffers: &[Some(TerrainBufferVertex::desc())],
             },
             primitive: PrimitiveState {
                 topology: PrimitiveTopology::TriangleList,

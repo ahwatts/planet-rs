@@ -128,11 +128,11 @@ impl AtmosphereRenderer {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 compilation_options: PipelineCompilationOptions::default(),
-                buffers: &[VertexBufferLayout {
+                buffers: &[Some(VertexBufferLayout {
                     array_stride: mem::size_of::<[f32; 3]>() as BufferAddress,
                     step_mode: VertexStepMode::Vertex,
                     attributes: &vertex_attr_array![0 => Float32x3],
-                }],
+                })],
             },
             primitive: PrimitiveState {
                 topology: PrimitiveTopology::TriangleList,

@@ -1,11 +1,12 @@
 use std::{cmp::min, iter, sync::Arc};
 
+use tracing::debug;
 use wgpu::{
     Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor,
     ExperimentalFeatures, Features, Instance, InstanceDescriptor, Limits, LoadOp, Operations,
     PowerPreference, Queue, RenderPassColorAttachment, RenderPassDepthStencilAttachment,
-    RenderPassDescriptor, RequestAdapterOptions, StoreOp, Surface, SurfaceConfiguration,
-    TextureUsages, TextureViewDescriptor,
+    RenderPassDescriptor, RequestAdapterOptions, StoreOp, Surface, SurfaceColorSpace,
+    SurfaceConfiguration, TextureUsages, TextureViewDescriptor,
 };
 use winit::window::Window;
 
@@ -66,6 +67,7 @@ impl System {
                 power_preference: PowerPreference::default(),
                 force_fallback_adapter: false,
                 compatible_surface: Some(&surface),
+                apply_limit_buckets: false,
             })
             .await?;
 
@@ -86,21 +88,24 @@ impl System {
         let max_tex_dimension = device.limits().max_texture_dimension_2d;
         let size = window.inner_size();
         let surface_caps = surface.get_capabilities(&adapter);
-        let suface_format = surface_caps
+        debug!("formats = {:#?}", &surface_caps.formats);
+        let surface_format = surface_caps
             .formats
             .iter()
             .find(|f| f.is_srgb())
             .copied()
             .unwrap_or(surface_caps.formats[0]);
+        debug!("surfoace_format = {:?}", &surface_format);
         let surface_config = SurfaceConfiguration {
             usage: TextureUsages::RENDER_ATTACHMENT,
-            format: suface_format,
+            format: surface_format,
             width: min(size.width, max_tex_dimension),
             height: min(size.height, max_tex_dimension),
             present_mode: surface_caps.present_modes[0],
             desired_maximum_frame_latency: 2,
             alpha_mode: surface_caps.alpha_modes[0],
             view_formats: Vec::new(),
+            color_space: SurfaceColorSpace::Auto,
         };
 
         let depth_texture = if size.height == 0 || size.width == 0 {
@@ -114,12 +119,8 @@ impl System {
             TerrainRenderer::new(&device, &surface_config, scene.terrain(), &camera_uniform);
         let ocean_renderer =
             OceanRenderer::new(&device, &surface_config, scene.ocean(), &camera_uniform);
-        let atmosphere_renderer = AtmosphereRenderer::new(
-            &device,
-            &surface_config,
-            2.25,
-            &camera_uniform,
-        );
+        let atmosphere_renderer =
+            AtmosphereRenderer::new(&device, &surface_config, 2.25, &camera_uniform);
         let curve_renderer = CurveRenderer::new(
             &device,
             &surface_config,
@@ -235,7 +236,7 @@ impl System {
                         view: &t.view,
                         depth_ops: Some(Operations {
                             load: LoadOp::Clear(1.0),
-                            store: wgpu::StoreOp::Store,
+                            store: StoreOp::Store,
                         }),
                         stencil_ops: None,
                     }
@@ -272,7 +273,7 @@ impl System {
         }
 
         self.queue.submit(iter::once(encoder.finish()));
-        output.present();
+        self.queue.present(output);
 
         Ok(())
     }

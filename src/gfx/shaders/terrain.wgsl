@@ -45,10 +45,10 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 // direction the light is traveling in.
 const light_dir = normalize(vec3<f32>(1.0, 1.0, 1.0));
 
-// I probably don't understand linear color and sRGB. What I do know is that 
-// the colors here appear washed out and too bright when we see them on the 
-// screen. So here I pretend the colors I'm specifying (commented) are sRGB, 
-// and convert them to "linear" (uncommented) based on the function from 
+// I probably don't understand linear color and sRGB. What I do know is that
+// the colors here appear washed out and too bright when we see them on the
+// screen. So here I pretend the colors I'm specifying (commented) are sRGB,
+// and convert them to "linear" (uncommented) based on the function from
 // Wikipedia:
 //
 // ((x + 0.055)/1.055)^2.44
@@ -58,12 +58,13 @@ const light_dir = normalize(vec3<f32>(1.0, 1.0, 1.0));
 // 1.055*x^(1.0/2.4) - 0.055
 
 // const beach_color = vec3<f32>(0.8, 0.7, 0.4);
-const beach_color = vec3<f32>(0.604, 0.448, 0.133);
 // const land_color = vec3<f32>(0.2, 0.6, 0.2);
-const land_color = vec3<f32>(0.0331, 0.319, 0.0331);
 // const mountain_color = vec3<f32>(0.5, 0.4, 0.3);
-const mountain_color = vec3<f32>(0.214, 0.133, 0.0732);
 // const peak_color = vec3<f32>(0.8, 0.8, 0.8);
+
+const beach_color = vec3<f32>(0.604, 0.448, 0.133);
+const land_color = vec3<f32>(0.0331, 0.319, 0.0331);
+const mountain_color = vec3<f32>(0.214, 0.133, 0.0732);
 const peak_color = vec3<f32>(0.604, 0.604, 0.604);
 
 @fragment

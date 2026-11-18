@@ -247,6 +247,7 @@ impl ApplicationHandler<ApplicationState> for Application {
             }));
         }
 
+        debug!("window_attributes = {:#?}", &window_attributes);
         let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
 
         #[cfg(target_arch = "wasm32")]

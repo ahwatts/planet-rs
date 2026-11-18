@@ -126,7 +126,7 @@ impl OceanRenderer {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 compilation_options: PipelineCompilationOptions::default(),
-                buffers: &[OceanBufferVertex::desc()],
+                buffers: &[Some(OceanBufferVertex::desc())],
             },
             primitive: PrimitiveState {
                 topology: PrimitiveTopology::TriangleList,

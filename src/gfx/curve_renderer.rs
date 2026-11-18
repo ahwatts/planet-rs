@@ -142,7 +142,7 @@ impl CurveRenderer {
                 module: &shader,
                 entry_point: Some("vs_main"),
                 compilation_options: PipelineCompilationOptions::default(),
-                buffers: &[CurveBufferVertex::desc()],
+                buffers: &[Some(CurveBufferVertex::desc())],
             },
             primitive: PrimitiveState {
                 topology: PrimitiveTopology::TriangleStrip,

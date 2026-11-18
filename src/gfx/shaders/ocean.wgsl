@@ -42,8 +42,9 @@ const light_dir = normalize(vec3<f32>(1.0, 1.0, 1.0));
 // 1.055*x^(1.0/2.4) - 0.055
 
 // const ocean_color = vec3<f32>(0.2, 0.3, 0.6);
-const ocean_color = vec3<f32>(0.0331, 0.0732, 0.319);
 // const base_specular_color = vec3<f32>(0.5, 0.5, 1.0);
+
+const ocean_color = vec3<f32>(0.0331, 0.0732, 0.319);
 const base_specular_color = vec3<f32>(0.214, 0.214, 1.0);
 
 const specular_pow = 40.0;
