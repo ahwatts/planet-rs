@@ -45,7 +45,7 @@ cargo build --all-targets
 cargo run --bin planet            # needs a display + GPU; RUST_LOG=debug for logs
 cargo run --bin perlintest > noise.png
 cargo clippy --all-targets
-cargo fmt
+cargo +nightly fmt                 # rustfmt.toml uses nightly-only options
 ```
 
 Web build (requires `rustup target add wasm32-unknown-unknown` and `trunk`):
@@ -63,11 +63,12 @@ installed.
 
 ## Conventions
 
-- **Formatting:** `rustfmt.toml` sets `imports_granularity = "Crate"` and
-  `group_imports = "StdExternalCrate"`. These are nightly-only; on stable,
-  `cargo fmt` warns and ignores them. Format manually to match: one `use` per
-  crate with nested braces, grouped std / external / `crate` with blank lines
-  between groups. Use `cargo +nightly fmt` if nightly is available.
+- **Formatting:** always format with `cargo +nightly fmt` (assume a nightly
+  toolchain is available). `rustfmt.toml` sets the nightly-only options
+  `imports_granularity = "Crate"` and `group_imports = "StdExternalCrate"`,
+  which stable `cargo fmt` ignores. The result is one `use` per crate with
+  nested braces, grouped std / external / `crate` with blank lines between
+  groups.
 - **Native vs. wasm:** platform differences are handled with
   `#[cfg(target_arch = "wasm32")]` / `#[cfg(not(...))]` blocks (e.g.
   `web_time::Instant` vs `std::time::Instant`, async surface creation via an
